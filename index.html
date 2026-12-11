@@ -46,7 +46,7 @@
       </section>
 
       <div class="menu-footer">
-        <span>WEST CHAMBER <i>·</i> CONE 6</span>
+        <span>THE BEGINNER'S KILN <i>·</i> CONE 6</span>
         <span class="menu-footer-note">A STUDY IN SIGHT, GLAZE &amp; FIRE</span>
         <span>FIELD NOTES <i>№ 01</i></span>
       </div>
@@ -73,21 +73,25 @@
           <div class="game-heading">
             <div>
               <p class="eyebrow">THE FIRING ROOM</p>
-              <h1 id="game-title">Level 1 <span>· West Chamber</span></h1>
+              <h1 id="game-title">Level 1 <span>· The Beginner's Kiln</span></h1>
             </div>
             <div class="progress-readout" aria-live="polite">
-              <span class="readout-label">VESSELS FIRED</span>
+              <span class="readout-label" id="progress-label">VESSELS FIRED</span>
               <strong id="progress-value">0 <span>/ 3</span></strong>
+              <div class="score-readout" id="score-readout" hidden>
+                <span class="readout-label">ACCURACY SCORE</span>
+                <strong><span id="score-value">0</span><small> / 300</small></strong>
+              </div>
             </div>
           </div>
 
           <div class="canvas-frame">
-            <canvas id="game-canvas" width="960" height="540" aria-label="A kiln room with three ceramic vessels and a theodolite aiming line">
+            <canvas id="game-canvas" width="960" height="540" aria-label="A pottery kiln chamber with a movable theodolite scope, laser beam, and two target nodes">
               Your browser does not support HTML Canvas.
             </canvas>
             <div class="canvas-caption" aria-hidden="true">
-              <span><i class="legend-dot legend-aim"></i> SIGHT LINE</span>
-              <span><i class="legend-dot legend-target"></i> ACTIVE VESSEL</span>
+              <span><i class="legend-dot legend-aim"></i> <span id="legend-aim-label">SIGHT LINE</span></span>
+              <span><i class="legend-dot legend-target"></i> <span id="legend-target-label">ACTIVE VESSEL</span></span>
             </div>
           </div>
 
@@ -97,15 +101,15 @@
           </div>
         </div>
 
-        <aside class="control-panel" aria-label="Firing controls">
+        <aside class="control-panel" id="control-panel" aria-label="Firing controls">
           <div class="panel-topline">
-            <span class="eyebrow">SURVEY CONSOLE</span>
+            <span class="eyebrow" id="panel-title">SURVEY CONSOLE</span>
             <span class="console-light" aria-label="System ready"></span>
           </div>
 
           <section class="control-section">
             <div class="section-heading">
-              <h2>01 <span>Alignment</span></h2>
+              <h2>01 <span id="alignment-label">Alignment</span></h2>
               <output id="angle-readout" for="angle-slider">27°</output>
             </div>
             <label class="sr-only" for="angle-slider">Theodolite angle</label>
@@ -117,7 +121,19 @@
             </div>
           </section>
 
-          <section class="control-section">
+          <section class="beginner-objective" id="beginner-objective" hidden>
+            <div class="section-heading">
+              <h2>OBJECTIVE</h2>
+              <span class="micro-label">CONNECT BOTH</span>
+            </div>
+            <p class="objective-hint">Line up the glowing scope with each kiln node, then lock it in place.</p>
+            <ol class="target-checklist">
+              <li id="beginner-node-1"><span class="node-index">A</span><span>First target</span><strong>WAITING</strong></li>
+              <li id="beginner-node-2"><span class="node-index">B</span><span>Second target</span><strong>WAITING</strong></li>
+            </ol>
+          </section>
+
+          <section class="control-section" id="glaze-section">
             <div class="section-heading">
               <h2>02 <span>Glaze</span></h2>
               <span class="micro-label">SELECT ONE</span>
@@ -138,7 +154,7 @@
             </div>
           </section>
 
-          <section class="control-section heat-section">
+          <section class="control-section heat-section" id="heat-section">
             <div class="section-heading">
               <h2>03 <span>Kiln heat</span></h2>
               <output id="heat-readout" for="heat-meter">58°</output>
@@ -163,7 +179,7 @@
 
           <button class="fire-button" id="fire-button" type="button">
             <span class="fire-icon" aria-hidden="true">✳</span>
-            <span>Fire vessel</span>
+            <span id="fire-label">Fire vessel</span>
             <kbd>SPACE</kbd>
           </button>
           <button class="fire-button next-level-button" id="next-level-button" type="button" hidden>
@@ -172,7 +188,7 @@
           </button>
 
           <div class="keyboard-hint">
-            <span>← → ANGLE</span><span>↑ FUEL</span><span>↓ VENT</span>
+            <span id="angle-hint">← → ANGLE</span><span id="fuel-hint">↑ FUEL</span><span id="vent-hint">↓ VENT</span>
           </div>
         </aside>
       </section>
@@ -181,7 +197,7 @@
         <span>A STUDY IN SIGHT, GLAZE &amp; FIRE</span>
         <div class="footer-actions">
           <button id="home-button" class="restart-button" type="button">Main menu <span aria-hidden="true">⌂</span></button>
-          <button id="restart-button" class="restart-button" type="button">Restart survey <span aria-hidden="true">↺</span></button>
+          <button id="restart-button" class="restart-button" type="button"><span id="restart-label">Restart survey</span> <span aria-hidden="true">↺</span></button>
         </div>
       </footer>
     </main>

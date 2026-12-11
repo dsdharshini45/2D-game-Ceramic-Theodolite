@@ -1,9 +1,9 @@
 # Ceramic Theodolite
 
 A small, self-contained HTML5 Canvas game about the precision and judgment of
-ceramic firing. Start from the animated kiln main menu, then use a theodolite
-to align each vessel, select its glaze, and manage kiln temperature to complete
-the survey.
+ceramic firing. Start from the animated kiln main menu, learn to aim a
+theodolite in the two-target Beginner's Kiln, then fire vessels across the
+unlocked chambers.
 
 ## Run
 
@@ -12,7 +12,7 @@ JavaScript dependencies.
 
 ## Main menu
 
-- **Play game**: start the West Chamber survey.
+- **Play game**: start Level 1, The Beginner's Kiln.
 - **Level selection**: choose an unlocked chamber; completing a level unlocks
   the next one.
 - **Instructions**: review the firing objective and controls.
@@ -22,11 +22,11 @@ JavaScript dependencies.
 
 ## Controls
 
-- **Left / Right**: adjust the theodolite angle
+- **Left / Right**: adjust the theodolite angle or aiming scope
 - **1 / 2 / 3**: select celadon, iron ash, or cobalt glaze
 - **Up / Down**: add fuel or vent the kiln; press again to return to steady cooling
-- **Space**: fire the active vessel
-- **R**: restart the survey
+- **Space**: lock a kiln target or fire the active vessel
+- **R**: restart the current level
 
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
 

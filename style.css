@@ -162,6 +162,23 @@ h1 span {
   font-size: 12px;
 }
 
+.score-readout {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.score-readout strong {
+  color: #e8bd7a;
+  font: 500 13px "DM Mono", monospace;
+}
+
+.score-readout strong small {
+  color: var(--dim);
+  font: 9px "DM Mono", monospace;
+}
+
 .canvas-frame {
   position: relative;
   overflow: hidden;
@@ -267,6 +284,82 @@ h1 span {
 .control-section {
   padding: 16px 17px 17px;
   border-bottom: 1px solid var(--line);
+}
+
+.beginner-objective {
+  padding: 16px 17px 17px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(174, 116, 62, 0.09), transparent 70%);
+}
+
+.objective-hint {
+  margin: 0 0 13px;
+  color: #c3b9a8;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.target-checklist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.target-checklist li {
+  min-height: 31px;
+  display: grid;
+  grid-template-columns: 21px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px;
+  border: 1px solid rgba(238, 221, 193, 0.08);
+  border-radius: 3px;
+  color: #aaa295;
+  font-size: 9px;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.target-checklist li.is-current {
+  border-color: rgba(231, 182, 110, 0.42);
+  background: rgba(211, 167, 106, 0.09);
+  color: #f0dfc2;
+}
+
+.target-checklist li.is-connected {
+  border-color: rgba(145, 170, 136, 0.35);
+  color: #b9cca9;
+}
+
+.node-index {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #6c5940;
+  border-radius: 50%;
+  color: #dfb779;
+  font: 9px "DM Mono", monospace;
+}
+
+.is-connected .node-index {
+  border-color: #78906b;
+  color: #c5dfa9;
+}
+
+.target-checklist strong {
+  color: #827a6e;
+  font: 7px "DM Mono", monospace;
+  letter-spacing: 0.08em;
+}
+
+.target-checklist .is-current strong {
+  color: #e8bd7a;
+}
+
+.target-checklist .is-connected strong {
+  color: #a8c991;
 }
 
 .section-heading {
@@ -1202,6 +1295,11 @@ button:focus-visible {
 
   .control-section {
     border-right: 1px solid var(--line);
+  }
+
+  .beginner-objective {
+    grid-column: 1 / -1;
+    border-right: 0;
   }
 
   .control-section:nth-of-type(3) {

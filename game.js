@@ -24,6 +24,12 @@ const dialogEyebrow = document.getElementById("dialog-eyebrow");
 const dialogContent = document.getElementById("dialog-content");
 const soundButton = document.getElementById("menu-sound");
 const soundLabel = document.getElementById("sound-label");
+const progressLabel = document.getElementById("progress-label");
+const scoreReadout = document.getElementById("score-readout");
+const scoreValue = document.getElementById("score-value");
+const beginnerObjective = document.getElementById("beginner-objective");
+const glazeSection = document.getElementById("glaze-section");
+const heatSection = document.getElementById("heat-section");
 
 const WIDTH = 960;
 const HEIGHT = 540;
@@ -32,6 +38,12 @@ const ANGLE_MAX = 80;
 const HEAT_MIN = 25;
 const HEAT_MAX = 100;
 const AIM_TOLERANCE = 4;
+const BEGINNER_AIM_TOLERANCE = 6;
+const BEGINNER_START_ANGLE = 28;
+const BEGINNER_TARGETS = [
+  { angle: 35, label: "A" },
+  { angle: 65, label: "B" }
+];
 const GLAZES = {
   celadon: { color: "#91aa88", dark: "#536e5c", label: "Celadon" },
   iron: { color: "#c78355", dark: "#754b39", label: "Iron ash" },
@@ -40,16 +52,14 @@ const GLAZES = {
 
 const LEVELS = [
   {
-    name: "West Chamber",
+    name: "The Beginner's Kiln",
     icon: "◒",
-    difficulty: "Gentle",
-    description: "Find your rhythm with a calm flame and three forgiving firings.",
-    room: "WEST CHAMBER",
-    vessels: [
-      { angle: 27, glaze: "celadon", minHeat: 50, maxHeat: 66 },
-      { angle: 50, glaze: "iron", minHeat: 62, maxHeat: 78 },
-      { angle: 73, glaze: "cobalt", minHeat: 72, maxHeat: 88 }
-    ]
+    difficulty: "Beginner",
+    description: "Learn to aim the theodolite and connect two glowing kiln targets.",
+    room: "THE BEGINNER'S KILN",
+    objectiveCount: 2,
+    objectiveLabel: "TARGETS",
+    vessels: []
   },
   {
     name: "Ember Gallery",
@@ -115,6 +125,7 @@ const state = {
   glaze: "celadon",
   completed: 0,
   attempts: 0,
+  score: 0,
   message: "Set the sight, choose a glaze, and fire when the kiln is ready.",
   finished: false,
   elapsed: 0,
@@ -202,7 +213,7 @@ function showMenuDialog(kind) {
           </span>
           <span class="level-card-icon level-icon-${levelNumber}" aria-hidden="true">${level.icon}</span>
           <span class="level-card-name">${level.name}</span>
-          <span class="level-card-difficulty">${level.difficulty.toUpperCase()} · ${level.vessels.length} FIRINGS</span>
+          <span class="level-card-difficulty">${level.difficulty.toUpperCase()} · ${level.objectiveCount || level.vessels.length} ${level.objectiveLabel || "FIRINGS"}</span>
           <span class="level-card-description">${level.description}</span>
           <span class="level-card-action">${isLocked ? "Complete the previous level" : isCompleted ? "Play again" : "Begin level"} <span aria-hidden="true">${isLocked ? "⌑" : "→"}</span></span>
         </button>`;
@@ -246,6 +257,27 @@ function showMenuDialog(kind) {
 function startSurvey(levelIndex = 0) {
   state.selectedLevel = levelIndex;
   vessels = LEVELS[levelIndex].vessels;
+  const isBeginnerLevel = levelIndex === 0;
+  gameScreen.classList.toggle("is-beginner-level", isBeginnerLevel);
+  beginnerObjective.hidden = !isBeginnerLevel;
+  scoreReadout.hidden = !isBeginnerLevel;
+  glazeSection.hidden = isBeginnerLevel;
+  heatSection.hidden = isBeginnerLevel;
+  document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : "Alignment";
+  document.getElementById("legend-aim-label").textContent = isBeginnerLevel ? "LASER SIGHT" : "SIGHT LINE";
+  document.getElementById("legend-target-label").textContent = isBeginnerLevel ? "KILN NODE" : "ACTIVE VESSEL";
+  document.getElementById("angle-hint").textContent = isBeginnerLevel ? "← → AIM SCOPE" : "← → ANGLE";
+  document.getElementById("panel-title").textContent = isBeginnerLevel ? "AIMING CONSOLE" : "SURVEY CONSOLE";
+  document.getElementById("control-panel").setAttribute("aria-label", isBeginnerLevel ? "Theodolite aiming controls" : "Firing controls");
+  document.getElementById("restart-label").textContent = isBeginnerLevel ? "Restart level" : "Restart survey";
+  document.getElementById("fuel-hint").hidden = isBeginnerLevel;
+  document.getElementById("vent-hint").hidden = isBeginnerLevel;
+  canvas.setAttribute(
+    "aria-label",
+    isBeginnerLevel
+      ? "The Beginner's Kiln: aim theodolite laser at target A and target B"
+      : "A kiln room with three ceramic vessels and a theodolite aiming line"
+  );
   gameTitle.innerHTML = `Level ${levelIndex + 1} <span>· ${LEVELS[levelIndex].name}</span>`;
   restartGame();
   mainMenu.hidden = true;
@@ -404,23 +436,76 @@ function setHeatMode(mode) {
 }
 
 function updateHud() {
-  const vessel = activeVessel();
+  const isBeginnerLevel = state.selectedLevel === 0;
+  const vessel = isBeginnerLevel ? null : activeVessel();
   const roundedHeat = Math.round(state.heat);
+  const objectiveCount = isBeginnerLevel ? BEGINNER_TARGETS.length : vessels.length;
   angleReadout.textContent = `${state.angle}°`;
   heatReadout.textContent = `${roundedHeat}°`;
   heatFill.style.width = `${((state.heat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%`;
   heatMeter.setAttribute("aria-valuenow", String(roundedHeat));
-  progressValue.innerHTML = `${state.completed} <span>/ ${vessels.length}</span>`;
+  progressLabel.textContent = isBeginnerLevel ? "TARGETS CONNECTED" : "VESSELS FIRED";
+  progressValue.innerHTML = `${state.completed} <span>/ ${objectiveCount}</span>`;
+  scoreReadout.hidden = !isBeginnerLevel;
+  scoreValue.textContent = String(state.score);
+  document.getElementById("fire-label").textContent = isBeginnerLevel
+    ? state.finished ? "Targets connected" : "Lock target"
+    : "Fire vessel";
+  document.querySelector(".fire-icon").textContent = isBeginnerLevel ? "⌖" : "✳";
+  beginnerObjective.hidden = !isBeginnerLevel;
+  for (let index = 0; index < BEGINNER_TARGETS.length; index += 1) {
+    const node = document.getElementById(`beginner-node-${index + 1}`);
+    const connected = index < state.completed;
+    const active = index === state.completed && !state.finished;
+    node.classList.toggle("is-connected", connected);
+    node.classList.toggle("is-current", active);
+    node.querySelector("strong").textContent = connected ? "CONNECTED" : active ? "AIM HERE" : "WAITING";
+  }
   heatRange.textContent = vessel
     ? `Vessel range ${vessel.minHeat}–${vessel.maxHeat}°`
-    : "All vessels fired";
+    : isBeginnerLevel ? "Aim within 6° of the glowing node" : "All vessels fired";
   heatBand.style.left = vessel ? `${((vessel.minHeat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "100%";
   heatBand.style.width = vessel ? `${((vessel.maxHeat - vessel.minHeat) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "0";
   fireButton.disabled = state.finished;
   nextLevelButton.hidden = !state.finished || state.selectedLevel >= LEVELS.length - 1;
 }
 
+function lockBeginnerTarget() {
+  const target = BEGINNER_TARGETS[state.completed];
+  if (!target || state.finished) return;
+
+  state.attempts += 1;
+  const angleDifference = Math.abs(state.angle - target.angle);
+  if (angleDifference > BEGINNER_AIM_TOLERANCE) {
+    playUiSound(170, 0.16);
+    setMessage(`Move the scope closer to target ${target.label}. Aim within ${BEGINNER_AIM_TOLERANCE}° and lock again.`);
+    updateHud();
+    return;
+  }
+
+  const points = 150 - angleDifference * 10;
+  state.score += points;
+  state.completed += 1;
+  playUiSound(620, 0.18);
+
+  if (state.completed === BEGINNER_TARGETS.length) {
+    state.finished = true;
+    if (!completedLevels.includes(1)) completedLevels.push(1);
+    unlockedLevel = Math.max(unlockedLevel, 2);
+    saveLevelProgress();
+    setMessage(`Both targets connected! ${state.score} points — Level 2, Ember Gallery, is now unlocked.`);
+  } else {
+    const nextTarget = BEGINNER_TARGETS[state.completed];
+    setMessage(`Target ${target.label} connected! +${points} points. Now aim for target ${nextTarget.label} at ${nextTarget.angle}°.`);
+  }
+  updateHud();
+}
+
 function fireVessel() {
+  if (state.selectedLevel === 0) {
+    lockBeginnerTarget();
+    return;
+  }
   const vessel = activeVessel();
   if (!vessel || state.finished) return;
 
@@ -463,17 +548,21 @@ function fireVessel() {
 
 function restartGame() {
   const firstVessel = vessels[0];
-  state.angle = firstVessel.angle;
-  state.heat = (firstVessel.minHeat + firstVessel.maxHeat) / 2;
+  const isBeginnerLevel = state.selectedLevel === 0;
+  state.angle = isBeginnerLevel ? BEGINNER_START_ANGLE : firstVessel.angle;
+  state.heat = isBeginnerLevel ? 58 : (firstVessel.minHeat + firstVessel.maxHeat) / 2;
   state.heatMode = "hold";
-  state.glaze = firstVessel.glaze;
+  state.glaze = isBeginnerLevel ? "celadon" : firstVessel.glaze;
   state.completed = 0;
   state.attempts = 0;
+  state.score = 0;
   state.finished = false;
   setAngle(state.angle);
   setGlaze(state.glaze);
   setHeatMode("hold");
-  setMessage("Set the sight, choose a glaze, and fire when the kiln is ready.");
+  setMessage(isBeginnerLevel
+    ? `Tutorial 1/2: move the aiming scope with the slider or ← →, line it up within ${BEGINNER_AIM_TOLERANCE}° of target A, and press Lock target or Space.`
+    : "Set the sight, choose a glaze, and fire when the kiln is ready.");
   updateHud();
 }
 
@@ -549,7 +638,7 @@ function drawBackground() {
   ctx.font = "10px monospace";
   ctx.fillText(`KILN 0${state.selectedLevel + 1}  /  ${LEVELS[state.selectedLevel].room}`, 24, 29);
   ctx.fillStyle = "rgba(239, 218, 183, 0.3)";
-  ctx.fillText("CONE 6  ·  REDUCTION", WIDTH - 182, 29);
+  ctx.fillText(state.selectedLevel === 0 ? "GUIDED AIM  ·  TWO NODES" : "CONE 6  ·  REDUCTION", WIDTH - 220, 29);
 }
 
 function targetX(angle) {
@@ -658,23 +747,102 @@ function drawVessel(vessel, index, elapsed) {
   }
 }
 
-function drawTheodolite() {
+function drawBeginnerTarget(target, index) {
+  const ctx = context;
+  const x = targetX(target.angle);
+  const y = 308;
+  const connected = index < state.completed;
+  const active = index === state.completed && !state.finished;
+  const pulse = 0.74 + Math.sin(state.elapsed * 3.2 + index) * 0.14;
+  const color = connected ? "#a8c991" : "#f1bd72";
+
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = active ? 20 * pulse : connected ? 12 : 4;
+  ctx.fillStyle = connected ? "rgba(117, 153, 94, 0.54)" : "rgba(73, 48, 29, 0.93)";
+  ctx.strokeStyle = connected ? `rgba(186, 218, 158, ${0.9 * pulse})` : `rgba(245, 196, 123, ${active ? pulse : 0.62})`;
+  ctx.lineWidth = active ? 2 : 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, 25 + (active ? Math.sin(state.elapsed * 3.2) * 1.2 : 0), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.strokeStyle = connected ? "rgba(213, 235, 187, 0.82)" : "rgba(246, 209, 157, 0.72)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, 17, 0, Math.PI * 2);
+  ctx.moveTo(x - 9, y);
+  ctx.lineTo(x + 9, y);
+  ctx.moveTo(x, y - 9);
+  ctx.lineTo(x, y + 9);
+  ctx.stroke();
+
+  ctx.fillStyle = connected ? "#e1f0cf" : "#f6d29c";
+  ctx.font = "bold 11px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(connected ? "✓" : target.label, x, y);
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = connected ? "rgba(211, 235, 186, 0.9)" : "rgba(245, 221, 188, 0.82)";
+  ctx.font = "9px monospace";
+  ctx.fillText(`TARGET ${target.label}  /  ${target.angle}°`, x, y + 44);
+  ctx.textAlign = "left";
+  ctx.restore();
+}
+
+function drawBeginnerFrame() {
+  const ctx = context;
+  drawBackground();
+  drawShelf();
+
+  const first = BEGINNER_TARGETS[0];
+  const second = BEGINNER_TARGETS[1];
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(targetX(first.angle), 308);
+  ctx.lineTo(targetX(second.angle), 308);
+  if (state.completed > 0) {
+    ctx.strokeStyle = "rgba(176, 218, 145, 0.82)";
+    ctx.shadowColor = "#a8c991";
+    ctx.shadowBlur = 13;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([]);
+  } else {
+    ctx.strokeStyle = "rgba(239, 207, 159, 0.24)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 7]);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  BEGINNER_TARGETS.forEach(drawBeginnerTarget);
+  drawTheodolite(308, true);
+}
+
+function drawTheodolite(aimY = 314, isLaser = false) {
   const ctx = context;
   const originX = 128;
   const originY = 480;
   const aimX = targetX(state.angle);
-  const aimY = 314;
   const beam = ctx.createLinearGradient(originX, originY - 38, aimX, aimY);
-  beam.addColorStop(0, "rgba(248, 217, 153, 0.04)");
-  beam.addColorStop(0.65, "rgba(248, 217, 153, 0.58)");
-  beam.addColorStop(1, "rgba(255, 229, 174, 0.83)");
+  beam.addColorStop(0, isLaser ? "rgba(255, 158, 91, 0.12)" : "rgba(248, 217, 153, 0.04)");
+  beam.addColorStop(0.65, isLaser ? "rgba(255, 151, 81, 0.78)" : "rgba(248, 217, 153, 0.58)");
+  beam.addColorStop(1, isLaser ? "rgba(255, 228, 166, 0.98)" : "rgba(255, 229, 174, 0.83)");
+  ctx.save();
   ctx.strokeStyle = beam;
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([6, 6]);
+  ctx.lineWidth = isLaser ? 2.5 : 1.5;
+  if (isLaser) {
+    ctx.shadowColor = "#f4a766";
+    ctx.shadowBlur = 12;
+  } else {
+    ctx.setLineDash([6, 6]);
+  }
   ctx.beginPath();
   ctx.moveTo(originX, originY - 38);
   ctx.lineTo(aimX, aimY);
   ctx.stroke();
+  ctx.restore();
   ctx.setLineDash([]);
 
   ctx.strokeStyle = "rgba(255, 222, 157, 0.78)";
@@ -719,6 +887,10 @@ function drawTheodolite() {
 
 function drawFrame() {
   context.clearRect(0, 0, WIDTH, HEIGHT);
+  if (state.selectedLevel === 0) {
+    drawBeginnerFrame();
+    return;
+  }
   drawBackground();
   drawShelf();
   vessels.forEach((vessel, index) => drawVessel(vessel, index, state.elapsed));
@@ -829,7 +1001,13 @@ document.getElementById("restart-button").addEventListener("click", restartGame)
 document.addEventListener("keydown", (event) => {
   if (!gameScreen.hidden && menuDialog.open) return;
   if (gameScreen.hidden) return;
-  if (event.target instanceof HTMLInputElement) return;
+  if (event.target instanceof HTMLInputElement) {
+    if (event.code === "Space") {
+      event.preventDefault();
+      fireVessel();
+    }
+    return;
+  }
   if (event.code === "ArrowLeft" || event.code === "ArrowRight" || event.code === "ArrowUp" || event.code === "ArrowDown" || event.code === "Space") {
     event.preventDefault();
   }
