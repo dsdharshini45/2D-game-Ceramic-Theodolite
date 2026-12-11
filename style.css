@@ -583,6 +583,49 @@ button:focus-visible {
   font-size: 7px;
 }
 
+.alignment-feedback {
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  color: #da9d67;
+  font: 7px "DM Mono", monospace;
+  letter-spacing: 0.08em;
+  transition: color 140ms ease;
+}
+
+.alignment-indicator {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 7px currentColor;
+}
+
+.alignment-feedback.is-near {
+  color: #f0c06f;
+}
+
+.alignment-feedback.is-aligned {
+  color: #a8d58e;
+}
+
+.alignment-feedback.is-aligned .alignment-indicator {
+  animation: alignment-pulse 950ms ease-in-out infinite;
+}
+
+.alignment-feedback.is-off {
+  color: #d98a70;
+}
+
+@keyframes alignment-pulse {
+  0%, 100% { box-shadow: 0 0 5px currentColor; }
+  50% { box-shadow: 0 0 12px currentColor; }
+}
+
 .button-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

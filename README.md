@@ -31,13 +31,16 @@ JavaScript dependencies.
 
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
 Level 2 also has touch-friendly scout movement buttons.
+Its aiming buttons fine-tune by 0.1°; the scope eases toward the selected angle.
 
 ## Level mechanics
 
 - **Level 1 — The Beginner's Kiln**: align and lock two targets within the
   aiming tolerance to earn an accuracy score.
 - **Level 2 — Cracked Chamber**: aim at anchors A → B and C → D to construct
-  two laser viaducts over thermal chasms. Walk the kiln scout to the exit;
-  unsupported gaps stop movement. The crack warning begins at 36 seconds and
-  the chamber breaches at 60 seconds. Restart to reset the route and hazard.
+  two laser viaducts over thermal chasms. Follow the live alignment feedback
+  and wait for the green signal before locking a node. Walk the kiln scout to
+  the exit; unsupported gaps stop movement. The crack warning begins at 36
+  seconds and the chamber breaches at 60 seconds. Restart to reset the route
+  and hazard.
 

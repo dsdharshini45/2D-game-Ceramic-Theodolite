@@ -113,8 +113,12 @@
               <output id="angle-readout" for="angle-slider">27°</output>
             </div>
             <label class="sr-only" for="angle-slider">Theodolite angle</label>
-            <input id="angle-slider" class="angle-slider" type="range" min="15" max="80" step="1" value="27">
+            <input id="angle-slider" class="angle-slider" type="range" min="15" max="80" step="0.1" value="27">
             <div class="range-ends"><span>15° WEST</span><span>80° EAST</span></div>
+            <div class="alignment-feedback is-off" id="alignment-feedback" hidden role="status" aria-live="off">
+              <i class="alignment-indicator" aria-hidden="true"></i>
+              <span id="alignment-feedback-text">AIM AT ANCHOR A</span>
+            </div>
             <div class="button-pair angle-buttons">
               <button class="small-button" id="angle-left" type="button" aria-label="Decrease angle">−</button>
               <button class="small-button" id="angle-right" type="button" aria-label="Increase angle">+</button>
@@ -149,7 +153,7 @@
               <h2 id="bridge-title">VIADUCT PLAN</h2>
               <span class="micro-label">A → B · C → D</span>
             </div>
-            <p class="objective-hint" id="bridge-instructions">Lock anchors A then B, and C then D, to build both spans. Walk the scout with A / D or the arrow buttons; unsupported chasms block movement.</p>
+            <p class="objective-hint" id="bridge-instructions">Aim with the slider or ← / → and wait for the green ALIGNED signal. Lock A → B and C → D to build each span; unsupported chasms block the scout.</p>
             <ol class="bridge-target-list">
               <li id="bridge-anchor-A"><span class="node-index">A</span><span>First ledge</span><strong>WAITING</strong></li>
               <li id="bridge-anchor-B"><span class="node-index">B</span><span>First landing</span><strong>WAITING</strong></li>
