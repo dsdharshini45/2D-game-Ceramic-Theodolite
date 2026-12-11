@@ -30,3 +30,11 @@ JavaScript dependencies.
 
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
 
+## Level mechanics
+
+- **Level 1 — The Beginner's Kiln**: align and lock two targets within the
+  aiming tolerance to earn an accuracy score.
+- **Level 2 — Ember Gallery**: fire all three vessels before thermal cracks
+  reach the kiln supports. The warning begins as the crack meter fills; restart
+  the level to reset the hazard.
+

@@ -286,6 +286,79 @@ h1 span {
   border-bottom: 1px solid var(--line);
 }
 
+.thermal-panel {
+  padding: 14px 17px 15px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(130deg, rgba(168, 71, 33, 0.12), transparent 75%);
+  transition: background 180ms ease, box-shadow 180ms ease;
+}
+
+.thermal-panel .section-heading {
+  min-height: 16px;
+  margin-bottom: 9px;
+}
+
+.thermal-panel .section-heading h2 {
+  color: #d7935d;
+  font-size: 8px;
+  letter-spacing: 0.11em;
+}
+
+.thermal-status {
+  color: #a7ba92;
+  font: 8px "DM Mono", monospace;
+  letter-spacing: 0.1em;
+}
+
+.thermal-meter {
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(226, 179, 126, 0.18);
+  border-radius: 5px;
+  background: #312923;
+}
+
+.thermal-fill {
+  width: 0;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c17b44, #e99b4d 62%, #ef5c33);
+  box-shadow: 0 0 10px rgba(238, 105, 47, 0.65);
+  transition: width 180ms linear;
+}
+
+.thermal-hint {
+  margin: 8px 0 0;
+  color: #a99f91;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.thermal-panel.is-warning {
+  background: linear-gradient(130deg, rgba(183, 63, 31, 0.24), rgba(90, 43, 25, 0.08));
+  box-shadow: inset 0 0 22px rgba(236, 84, 37, 0.08);
+  animation: thermal-warning 1.2s ease-in-out infinite;
+}
+
+.thermal-panel.is-warning .thermal-status {
+  color: #ffc078;
+}
+
+.thermal-panel.is-critical {
+  border-color: rgba(235, 83, 47, 0.78);
+  background: rgba(122, 39, 26, 0.28);
+}
+
+.thermal-panel.is-critical .thermal-status {
+  color: #ff8b67;
+}
+
+@keyframes thermal-warning {
+  0%, 100% { box-shadow: inset 0 0 12px rgba(236, 84, 37, 0.05); }
+  50% { box-shadow: inset 0 0 25px rgba(236, 84, 37, 0.2); }
+}
+
 .beginner-objective {
   padding: 16px 17px 17px;
   border-bottom: 1px solid var(--line);
@@ -1295,6 +1368,11 @@ button:focus-visible {
 
   .control-section {
     border-right: 1px solid var(--line);
+  }
+
+  .thermal-panel {
+    grid-column: 1 / -1;
+    border-right: 0;
   }
 
   .beginner-objective {

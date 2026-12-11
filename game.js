@@ -13,6 +13,11 @@ const progressValue = document.getElementById("progress-value");
 const gameMessage = document.getElementById("game-message");
 const fireButton = document.getElementById("fire-button");
 const nextLevelButton = document.getElementById("next-level-button");
+const thermalPanel = document.getElementById("thermal-panel");
+const thermalMeter = document.getElementById("thermal-meter");
+const thermalFill = document.getElementById("thermal-fill");
+const thermalStatus = document.getElementById("thermal-status");
+const thermalHint = document.getElementById("thermal-hint");
 const gameTitle = document.getElementById("game-title");
 const mainMenu = document.getElementById("main-menu");
 const gameScreen = document.getElementById("game-screen");
@@ -44,6 +49,20 @@ const BEGINNER_TARGETS = [
   { angle: 35, label: "A" },
   { angle: 65, label: "B" }
 ];
+const THERMAL_WARNING_TIME = 36;
+const THERMAL_CRITICAL_TIME = 60;
+const THERMAL_CRITICAL_AREAS = [
+  { x: 128, y: 500, label: "SCOPE FOOTING" },
+  { x: 755, y: 449, label: "SHELF SUPPORT" }
+];
+const THERMAL_CRACKS = [
+  { delay: 0, points: [[960, 529], [914, 519], [879, 493], [839, 502], [808, 482], [778, 475], [755, 449]] },
+  { delay: 0.12, points: [[960, 487], [923, 482], [896, 460], [867, 458], [841, 438], [807, 444], [778, 475]] },
+  { delay: 0, points: [[0, 532], [49, 523], [81, 503], [108, 510], [128, 500], [161, 488], [201, 492]] },
+  { delay: 0, points: [[365, 540], [407, 526], [439, 533], [472, 511], [507, 500], [550, 504], [589, 480]] },
+  { delay: 0.39, points: [[518, 540], [542, 524], [574, 531], [604, 512], [641, 516], [675, 489], [716, 494], [755, 449]] },
+  { delay: 0.53, points: [[0, 480], [45, 480], [77, 465], [109, 469], [128, 500]] }
+];
 const GLAZES = {
   celadon: { color: "#91aa88", dark: "#536e5c", label: "Celadon" },
   iron: { color: "#c78355", dark: "#754b39", label: "Iron ash" },
@@ -65,7 +84,7 @@ const LEVELS = [
     name: "Ember Gallery",
     icon: "✦",
     difficulty: "Steady",
-    description: "Track the dancing embers through warmer, narrower firing windows.",
+    description: "Track the embers and finish three firings before thermal cracks reach the kiln supports.",
     room: "EMBER GALLERY",
     vessels: [
       { angle: 33, glaze: "iron", minHeat: 55, maxHeat: 67 },
@@ -126,8 +145,12 @@ const state = {
   completed: 0,
   attempts: 0,
   score: 0,
+  crackElapsed: 0,
+  crackWarningShown: false,
   message: "Set the sight, choose a glaze, and fire when the kiln is ready.",
   finished: false,
+  won: false,
+  failed: false,
   elapsed: 0,
   hudElapsed: 0,
   soundEnabled: false
@@ -258,9 +281,11 @@ function startSurvey(levelIndex = 0) {
   state.selectedLevel = levelIndex;
   vessels = LEVELS[levelIndex].vessels;
   const isBeginnerLevel = levelIndex === 0;
+  const isThermalLevel = levelIndex === 1;
   gameScreen.classList.toggle("is-beginner-level", isBeginnerLevel);
   beginnerObjective.hidden = !isBeginnerLevel;
   scoreReadout.hidden = !isBeginnerLevel;
+  thermalPanel.hidden = levelIndex !== 1;
   glazeSection.hidden = isBeginnerLevel;
   heatSection.hidden = isBeginnerLevel;
   document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : "Alignment";
@@ -276,7 +301,9 @@ function startSurvey(levelIndex = 0) {
     "aria-label",
     isBeginnerLevel
       ? "The Beginner's Kiln: aim theodolite laser at target A and target B"
-      : "A kiln room with three ceramic vessels and a theodolite aiming line"
+      : isThermalLevel
+        ? "Ember Gallery: fire three ceramic vessels while glowing thermal cracks spread across the kiln floor"
+        : "A kiln room with three ceramic vessels and a theodolite aiming line"
   );
   gameTitle.innerHTML = `Level ${levelIndex + 1} <span>· ${LEVELS[levelIndex].name}</span>`;
   restartGame();
@@ -437,6 +464,7 @@ function setHeatMode(mode) {
 
 function updateHud() {
   const isBeginnerLevel = state.selectedLevel === 0;
+  const isThermalLevel = state.selectedLevel === 1;
   const vessel = isBeginnerLevel ? null : activeVessel();
   const roundedHeat = Math.round(state.heat);
   const objectiveCount = isBeginnerLevel ? BEGINNER_TARGETS.length : vessels.length;
@@ -453,6 +481,7 @@ function updateHud() {
     : "Fire vessel";
   document.querySelector(".fire-icon").textContent = isBeginnerLevel ? "⌖" : "✳";
   beginnerObjective.hidden = !isBeginnerLevel;
+  thermalPanel.hidden = !isThermalLevel;
   for (let index = 0; index < BEGINNER_TARGETS.length; index += 1) {
     const node = document.getElementById(`beginner-node-${index + 1}`);
     const connected = index < state.completed;
@@ -466,8 +495,27 @@ function updateHud() {
     : isBeginnerLevel ? "Aim within 6° of the glowing node" : "All vessels fired";
   heatBand.style.left = vessel ? `${((vessel.minHeat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "100%";
   heatBand.style.width = vessel ? `${((vessel.maxHeat - vessel.minHeat) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "0";
+  const crackProgress = isThermalLevel
+    ? Math.min(1, state.crackElapsed / THERMAL_CRITICAL_TIME)
+    : 0;
+  const crackPercent = Math.round(crackProgress * 100);
+  const crackWarning = isThermalLevel && state.crackElapsed >= THERMAL_WARNING_TIME && !state.won && !state.failed;
+  thermalFill.style.width = `${crackPercent}%`;
+  thermalMeter.setAttribute("aria-valuenow", String(crackPercent));
+  thermalMeter.setAttribute("aria-valuetext", `${crackPercent}% spread toward the critical supports`);
+  thermalPanel.classList.toggle("is-warning", crackWarning);
+  thermalPanel.classList.toggle("is-critical", state.failed);
+  const thermalState = state.failed ? "BREACHED" : state.won ? "SAFE" : crackWarning ? "WARNING" : "STABLE";
+  thermalStatus.textContent = `${thermalState} · ${crackPercent}%`;
+  thermalHint.textContent = state.failed
+    ? "The cracks reached a kiln support. Restart Level 2 and align the vessels sooner."
+    : state.won
+      ? "All three vessels fired before the cracks reached the supports."
+      : crackWarning
+        ? "Warning: cracks are nearing the critical supports. Finish the alignment now."
+        : "Cracks spread over time. Complete all three firings before they reach the supports.";
   fireButton.disabled = state.finished;
-  nextLevelButton.hidden = !state.finished || state.selectedLevel >= LEVELS.length - 1;
+  nextLevelButton.hidden = !state.won || state.selectedLevel >= LEVELS.length - 1;
 }
 
 function lockBeginnerTarget() {
@@ -490,6 +538,7 @@ function lockBeginnerTarget() {
 
   if (state.completed === BEGINNER_TARGETS.length) {
     state.finished = true;
+    state.won = true;
     if (!completedLevels.includes(1)) completedLevels.push(1);
     unlockedLevel = Math.max(unlockedLevel, 2);
     saveLevelProgress();
@@ -521,6 +570,7 @@ function fireVessel() {
     state.completed += 1;
     if (state.completed === vessels.length) {
       state.finished = true;
+      state.won = true;
       const completedLevel = state.selectedLevel + 1;
       if (!completedLevels.includes(completedLevel)) completedLevels.push(completedLevel);
       if (completedLevel < LEVELS.length) {
@@ -556,13 +606,19 @@ function restartGame() {
   state.completed = 0;
   state.attempts = 0;
   state.score = 0;
+  state.crackElapsed = 0;
+  state.crackWarningShown = false;
   state.finished = false;
+  state.won = false;
+  state.failed = false;
   setAngle(state.angle);
   setGlaze(state.glaze);
   setHeatMode("hold");
   setMessage(isBeginnerLevel
     ? `Tutorial 1/2: move the aiming scope with the slider or ← →, line it up within ${BEGINNER_AIM_TOLERANCE}° of target A, and press Lock target or Space.`
-    : "Set the sight, choose a glaze, and fire when the kiln is ready.");
+    : state.selectedLevel === 1
+      ? "Thermal objective: align and fire all three vessels before the glowing cracks reach the marked kiln supports."
+      : "Set the sight, choose a glaze, and fire when the kiln is ready.");
   updateHud();
 }
 
@@ -638,7 +694,12 @@ function drawBackground() {
   ctx.font = "10px monospace";
   ctx.fillText(`KILN 0${state.selectedLevel + 1}  /  ${LEVELS[state.selectedLevel].room}`, 24, 29);
   ctx.fillStyle = "rgba(239, 218, 183, 0.3)";
-  ctx.fillText(state.selectedLevel === 0 ? "GUIDED AIM  ·  TWO NODES" : "CONE 6  ·  REDUCTION", WIDTH - 220, 29);
+  const chamberStatus = state.selectedLevel === 0
+    ? "GUIDED AIM  ·  TWO NODES"
+    : state.selectedLevel === 1
+      ? "THERMAL WATCH  ·  SUPPORTS"
+      : "CONE 6  ·  REDUCTION";
+  ctx.fillText(chamberStatus, WIDTH - 220, 29);
 }
 
 function targetX(angle) {
@@ -885,6 +946,103 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.stroke();
 }
 
+function drawPartialCrack(points, reveal) {
+  if (reveal <= 0) return;
+  const segments = [];
+  let totalLength = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1];
+    const to = points[index];
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    segments.push({ from, to, length });
+    totalLength += length;
+  }
+
+  let remaining = totalLength * Math.min(reveal, 1);
+  context.beginPath();
+  context.moveTo(points[0][0], points[0][1]);
+  for (const segment of segments) {
+    if (remaining <= 0) break;
+    if (remaining >= segment.length) {
+      context.lineTo(segment.to[0], segment.to[1]);
+      remaining -= segment.length;
+    } else {
+      const ratio = remaining / segment.length;
+      context.lineTo(
+        segment.from[0] + (segment.to[0] - segment.from[0]) * ratio,
+        segment.from[1] + (segment.to[1] - segment.from[1]) * ratio
+      );
+      break;
+    }
+  }
+  context.stroke();
+}
+
+function drawThermalCracks() {
+  const ctx = context;
+  const progress = Math.min(1, state.crackElapsed / THERMAL_CRITICAL_TIME);
+  const warning = state.crackElapsed >= THERMAL_WARNING_TIME;
+  const pulse = 0.58 + Math.sin(state.crackElapsed * 7) * 0.3;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 419, WIDTH, 121);
+  ctx.clip();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  for (const crack of THERMAL_CRACKS) {
+    const reveal = crack.delay === 0
+      ? 0.08 + progress * 0.92
+      : (progress - crack.delay) / (1 - crack.delay);
+    if (reveal <= 0) continue;
+
+    ctx.strokeStyle = "rgba(55, 17, 8, 0.9)";
+    ctx.lineWidth = 6;
+    ctx.shadowColor = "#e24b20";
+    ctx.shadowBlur = warning ? 7 + pulse * 8 : 3 + progress * 5;
+    drawPartialCrack(crack.points, reveal);
+
+    ctx.strokeStyle = warning
+      ? `rgba(255, ${Math.round(104 + pulse * 74)}, 56, ${0.72 + pulse * 0.25})`
+      : `rgba(255, ${Math.round(119 + progress * 72)}, 83, ${0.4 + progress * 0.4})`;
+    ctx.lineWidth = warning ? 2 + pulse * 0.8 : 1.6;
+    ctx.shadowColor = warning ? "#ff5425" : "#f07835";
+    ctx.shadowBlur = warning ? 10 + pulse * 10 : 4 + progress * 7;
+    drawPartialCrack(crack.points, reveal);
+  }
+  ctx.restore();
+}
+
+function drawThermalCriticalAreas() {
+  const ctx = context;
+  const warning = state.crackElapsed >= THERMAL_WARNING_TIME;
+  const pulse = 0.58 + Math.sin(state.crackElapsed * 7) * 0.3;
+
+  for (const area of THERMAL_CRITICAL_AREAS) {
+    ctx.save();
+    ctx.strokeStyle = warning
+      ? `rgba(255, 104, 49, ${0.48 + pulse * 0.45})`
+      : "rgba(238, 195, 142, 0.19)";
+    ctx.fillStyle = warning ? `rgba(235, 87, 39, ${0.12 + pulse * 0.08})` : "rgba(238, 195, 142, 0.035)";
+    ctx.lineWidth = warning ? 1.5 : 1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.arc(area.x, area.y, warning ? 13 + pulse * 3 : 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (warning) {
+      ctx.fillStyle = `rgba(255, 183, 126, ${0.7 + pulse * 0.25})`;
+      ctx.font = "8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(area.label, area.x, area.y - 17);
+      ctx.textAlign = "left";
+    }
+    ctx.restore();
+  }
+}
+
 function drawFrame() {
   context.clearRect(0, 0, WIDTH, HEIGHT);
   if (state.selectedLevel === 0) {
@@ -892,7 +1050,9 @@ function drawFrame() {
     return;
   }
   drawBackground();
+  if (state.selectedLevel === 1) drawThermalCracks();
   drawShelf();
+  if (state.selectedLevel === 1) drawThermalCriticalAreas();
   vessels.forEach((vessel, index) => drawVessel(vessel, index, state.elapsed));
   drawTheodolite();
 }
@@ -907,6 +1067,20 @@ function update(delta) {
   }
   state.heat = Math.max(HEAT_MIN, Math.min(HEAT_MAX, state.heat));
   state.elapsed += delta;
+  if (state.selectedLevel === 1 && !state.finished) {
+    state.crackElapsed += delta;
+    if (!state.crackWarningShown && state.crackElapsed >= THERMAL_WARNING_TIME) {
+      state.crackWarningShown = true;
+      playUiSound(260, 0.3);
+      setMessage("Thermal warning: cracks are nearing the critical supports. Finish the alignment now!");
+    }
+    if (state.crackElapsed >= THERMAL_CRITICAL_TIME) {
+      state.finished = true;
+      state.failed = true;
+      setMessage("Thermal breach! The cracks reached the kiln supports. Restart Level 2 and align the vessels sooner.");
+      updateHud();
+    }
+  }
   state.hudElapsed += delta;
   if (state.hudElapsed >= 0.15) {
     updateHud();
