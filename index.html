@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#191817">
+    <meta name="description" content="A small kiln-glaze strategy game about careful theodolite aiming and ceramic firing.">
+    <title>Ceramic Theodolite — Kiln Survey</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="masthead">
+        <a class="wordmark" href="./" aria-label="Ceramic Theodolite home">
+          <span class="wordmark-mark" aria-hidden="true">CT</span>
+          <span>Ceramic <span class="wordmark-light">Theodolite</span></span>
+        </a>
+        <p class="edition">FIELD NOTES <span>·</span> G1477</p>
+      </header>
+
+      <section class="game-layout" aria-label="Ceramic Theodolite game">
+        <div class="play-column">
+          <div class="game-heading">
+            <div>
+              <p class="eyebrow">THE FIRING ROOM</p>
+              <h1>Kiln survey <span>№ 01</span></h1>
+            </div>
+            <div class="progress-readout" aria-live="polite">
+              <span class="readout-label">VESSELS FIRED</span>
+              <strong id="progress-value">0 <span>/ 3</span></strong>
+            </div>
+          </div>
+
+          <div class="canvas-frame">
+            <canvas id="game-canvas" width="960" height="540" aria-label="A kiln room with three ceramic vessels and a theodolite aiming line">
+              Your browser does not support HTML Canvas.
+            </canvas>
+            <div class="canvas-caption" aria-hidden="true">
+              <span><i class="legend-dot legend-aim"></i> SIGHT LINE</span>
+              <span><i class="legend-dot legend-target"></i> ACTIVE VESSEL</span>
+            </div>
+          </div>
+
+          <div class="status-strip" aria-live="polite">
+            <span class="status-indicator" aria-hidden="true"></span>
+            <p id="game-message">Set the sight, choose a glaze, and fire when the kiln is ready.</p>
+          </div>
+        </div>
+
+        <aside class="control-panel" aria-label="Firing controls">
+          <div class="panel-topline">
+            <span class="eyebrow">SURVEY CONSOLE</span>
+            <span class="console-light" aria-label="System ready"></span>
+          </div>
+
+          <section class="control-section">
+            <div class="section-heading">
+              <h2>01 <span>Alignment</span></h2>
+              <output id="angle-readout" for="angle-slider">27°</output>
+            </div>
+            <label class="sr-only" for="angle-slider">Theodolite angle</label>
+            <input id="angle-slider" class="angle-slider" type="range" min="15" max="80" step="1" value="27">
+            <div class="range-ends"><span>15° WEST</span><span>80° EAST</span></div>
+            <div class="button-pair angle-buttons">
+              <button class="small-button" id="angle-left" type="button" aria-label="Decrease angle">−</button>
+              <button class="small-button" id="angle-right" type="button" aria-label="Increase angle">+</button>
+            </div>
+          </section>
+
+          <section class="control-section">
+            <div class="section-heading">
+              <h2>02 <span>Glaze</span></h2>
+              <span class="micro-label">SELECT ONE</span>
+            </div>
+            <div class="glaze-options" role="group" aria-label="Choose a glaze">
+              <button class="glaze-option is-selected" type="button" data-glaze="celadon" aria-pressed="true">
+                <i class="glaze-swatch swatch-celadon" aria-hidden="true"></i>
+                <span>Celadon</span><kbd>1</kbd>
+              </button>
+              <button class="glaze-option" type="button" data-glaze="iron" aria-pressed="false">
+                <i class="glaze-swatch swatch-iron" aria-hidden="true"></i>
+                <span>Iron ash</span><kbd>2</kbd>
+              </button>
+              <button class="glaze-option" type="button" data-glaze="cobalt" aria-pressed="false">
+                <i class="glaze-swatch swatch-cobalt" aria-hidden="true"></i>
+                <span>Cobalt</span><kbd>3</kbd>
+              </button>
+            </div>
+          </section>
+
+          <section class="control-section heat-section">
+            <div class="section-heading">
+              <h2>03 <span>Kiln heat</span></h2>
+              <output id="heat-readout" for="heat-meter">58°</output>
+            </div>
+            <div class="heat-meter" id="heat-meter" role="meter" aria-label="Kiln temperature" aria-valuemin="25" aria-valuemax="100" aria-valuenow="58">
+              <span class="heat-fill" id="heat-fill"></span>
+              <i class="heat-band" id="heat-band" aria-hidden="true"></i>
+            </div>
+            <div class="heat-meta">
+              <span id="heat-range">Vessel range 50–66°</span>
+              <span class="micro-label">KILN °C</span>
+            </div>
+            <div class="button-pair heat-buttons">
+              <button class="mode-button" id="fuel-button" type="button" aria-pressed="false">
+                <span aria-hidden="true">↗</span> Add fuel
+              </button>
+              <button class="mode-button" id="vent-button" type="button" aria-pressed="false">
+                <span aria-hidden="true">↘</span> Vent kiln
+              </button>
+            </div>
+          </section>
+
+          <button class="fire-button" id="fire-button" type="button">
+            <span class="fire-icon" aria-hidden="true">✳</span>
+            <span>Fire vessel</span>
+            <kbd>SPACE</kbd>
+          </button>
+
+          <div class="keyboard-hint">
+            <span>← → ANGLE</span><span>↑ FUEL</span><span>↓ VENT</span>
+          </div>
+        </aside>
+      </section>
+
+      <footer class="page-footer">
+        <span>A STUDY IN SIGHT, GLAZE &amp; FIRE</span>
+        <button id="restart-button" class="restart-button" type="button">Restart survey <span aria-hidden="true">↺</span></button>
+      </footer>
+    </main>
+  </body>
+</html>
