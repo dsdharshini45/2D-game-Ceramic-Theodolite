@@ -12,6 +12,16 @@ const heatRange = document.getElementById("heat-range");
 const progressValue = document.getElementById("progress-value");
 const gameMessage = document.getElementById("game-message");
 const fireButton = document.getElementById("fire-button");
+const mainMenu = document.getElementById("main-menu");
+const gameScreen = document.getElementById("game-screen");
+const menuCanvas = document.getElementById("menu-kiln");
+const menuContext = menuCanvas.getContext("2d");
+const menuDialog = document.getElementById("menu-dialog");
+const dialogTitle = document.getElementById("dialog-title");
+const dialogEyebrow = document.getElementById("dialog-eyebrow");
+const dialogContent = document.getElementById("dialog-content");
+const soundButton = document.getElementById("menu-sound");
+const soundLabel = document.getElementById("sound-label");
 
 const WIDTH = 960;
 const HEIGHT = 540;
@@ -42,7 +52,8 @@ const state = {
   message: "Set the sight, choose a glaze, and fire when the kiln is ready.",
   finished: false,
   elapsed: 0,
-  hudElapsed: 0
+  hudElapsed: 0,
+  soundEnabled: false
 };
 
 function activeVessel() {
@@ -52,6 +63,206 @@ function activeVessel() {
 function setMessage(message) {
   state.message = message;
   gameMessage.textContent = message;
+}
+
+let audioContext = null;
+function playUiSound(frequency, duration) {
+  if (!state.soundEnabled) return;
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) return;
+  if (!audioContext) audioContext = new AudioContextConstructor();
+  if (audioContext.state === "suspended") audioContext.resume();
+
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const start = audioContext.currentTime;
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(frequency, start);
+  oscillator.frequency.exponentialRampToValueAtTime(frequency * 0.72, start + duration);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.07, start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration);
+}
+
+function showMenuDialog(kind) {
+  if (kind === "levels") {
+    dialogEyebrow.textContent = "SELECT A FIELD NOTE";
+    dialogTitle.textContent = "Choose your survey";
+    dialogContent.innerHTML = `
+      <p class="dialog-copy">Every vessel asks for a steady hand, the right glaze, and a patient eye on the heat.</p>
+      <article class="survey-card">
+        <div class="survey-card-top">
+          <div>
+            <h3>The West Chamber</h3>
+            <p>Three vessels · Celadon, iron ash &amp; cobalt</p>
+          </div>
+          <span class="survey-number">№ 01</span>
+        </div>
+        <button class="survey-start" id="begin-survey" type="button">Begin survey <span aria-hidden="true">→</span></button>
+      </article>`;
+  } else if (kind === "instructions") {
+    dialogEyebrow.textContent = "A MOMENT BEFORE THE FIRE";
+    dialogTitle.textContent = "How to play";
+    dialogContent.innerHTML = `
+      <p class="dialog-copy">Fire each vessel true by matching its bearing, glaze, and temperature window.</p>
+      <ol class="instruction-list">
+        <li><span>01</span><span><strong>Align the sight.</strong> Move the angle slider or use ← / → until you are within 4° of the vessel.</span></li>
+        <li><span>02</span><span><strong>Choose its glaze.</strong> Select celadon, iron ash, or cobalt; keys 1, 2, and 3 work too.</span></li>
+        <li><span>03</span><span><strong>Tend the kiln.</strong> Hold Add fuel / ↑ to raise heat, or Vent kiln / ↓ to cool it. Match the vessel's range.</span></li>
+        <li><span>04</span><span><strong>Make the firing.</strong> Press Fire vessel or Space. A missed firing costs heat, so tend the kiln between attempts.</span></li>
+      </ol>
+      <div class="dialog-actions"><button class="dialog-action" id="instructions-play" type="button">Ready to fire</button></div>`;
+  } else {
+    dialogEyebrow.textContent = "LEAVE THE FIRING ROOM";
+    dialogTitle.textContent = "Step away from the kiln?";
+    dialogContent.innerHTML = `
+      <p class="dialog-copy">Your survey progress will stay here until you close this tab. The browser may not allow a game page to close itself.</p>
+      <div class="dialog-actions">
+        <button class="dialog-action dialog-action-secondary" id="stay-here" type="button">Stay awhile</button>
+        <button class="dialog-action" id="close-tab" type="button">Close tab</button>
+      </div>
+      <p class="exit-notice" id="exit-notice" aria-live="polite"></p>`;
+  }
+  menuDialog.showModal();
+}
+
+function startSurvey() {
+  restartGame();
+  mainMenu.hidden = true;
+  gameScreen.hidden = false;
+  window.scrollTo(0, 0);
+}
+
+function drawMenuKiln(time) {
+  const width = menuCanvas.clientWidth;
+  const height = menuCanvas.clientHeight;
+  if (!width || !height) return;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(width * pixelRatio);
+  const pixelHeight = Math.round(height * pixelRatio);
+  if (menuCanvas.width !== pixelWidth || menuCanvas.height !== pixelHeight) {
+    menuCanvas.width = pixelWidth;
+    menuCanvas.height = pixelHeight;
+  }
+
+  const ctx = menuContext;
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const scale = Math.max(height / 800, width / 1450);
+  const centerX = width * 0.77;
+  const centerY = height * 0.59;
+  const kilnWidth = Math.min(width * 0.57, 700 * scale);
+  const kilnHeight = Math.min(height * 0.82, 590 * scale);
+  const left = centerX - kilnWidth / 2;
+  const top = centerY - kilnHeight / 2;
+  const pulse = 0.82 + Math.sin(time / 740) * 0.08 + Math.sin(time / 1370) * 0.05;
+
+  const wall = ctx.createLinearGradient(left, top, left + kilnWidth, top + kilnHeight);
+  wall.addColorStop(0, "#342b24");
+  wall.addColorStop(0.48, "#57402e");
+  wall.addColorStop(1, "#241e19");
+  ctx.fillStyle = wall;
+  roundedRect(ctx, left, top, kilnWidth, kilnHeight, 14 * scale);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(231, 195, 150, 0.17)";
+  ctx.lineWidth = Math.max(1, scale);
+  roundedRect(ctx, left + 10 * scale, top + 10 * scale, kilnWidth - 20 * scale, kilnHeight - 20 * scale, 10 * scale);
+  ctx.stroke();
+
+  for (let row = 0; row < 7; row += 1) {
+    const y = top + (38 + row * 57) * scale;
+    ctx.strokeStyle = "rgba(235, 201, 164, 0.085)";
+    ctx.lineWidth = Math.max(0.7, scale);
+    ctx.beginPath();
+    ctx.moveTo(left + (row % 2 ? 18 : 48) * scale, y);
+    ctx.lineTo(left + kilnWidth - 22 * scale, y);
+    ctx.stroke();
+  }
+
+  const mouthWidth = kilnWidth * 0.65;
+  const mouthHeight = kilnHeight * 0.67;
+  const mouthLeft = centerX - mouthWidth / 2;
+  const mouthTop = top + kilnHeight * 0.24;
+  const fireGlow = ctx.createRadialGradient(centerX, mouthTop + mouthHeight * 0.72, 4, centerX, mouthTop + mouthHeight * 0.72, mouthWidth * 0.82);
+  fireGlow.addColorStop(0, `rgba(255, 169, 79, ${0.38 * pulse})`);
+  fireGlow.addColorStop(0.48, `rgba(207, 89, 39, ${0.22 * pulse})`);
+  fireGlow.addColorStop(1, "rgba(207, 89, 39, 0)");
+  ctx.fillStyle = fireGlow;
+  ctx.fillRect(mouthLeft - mouthWidth * 0.55, mouthTop - 20 * scale, mouthWidth * 2.1, mouthHeight * 1.5);
+
+  ctx.fillStyle = "#181512";
+  ctx.beginPath();
+  ctx.moveTo(mouthLeft, mouthTop + mouthHeight);
+  ctx.lineTo(mouthLeft, mouthTop + mouthWidth * 0.48);
+  ctx.quadraticCurveTo(centerX, mouthTop - mouthWidth * 0.15, mouthLeft + mouthWidth, mouthTop + mouthWidth * 0.48);
+  ctx.lineTo(mouthLeft + mouthWidth, mouthTop + mouthHeight);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(mouthLeft + 8 * scale, mouthTop + mouthHeight);
+  ctx.lineTo(mouthLeft + 8 * scale, mouthTop + mouthWidth * 0.47);
+  ctx.quadraticCurveTo(centerX, mouthTop - mouthWidth * 0.13, mouthLeft + mouthWidth - 8 * scale, mouthTop + mouthWidth * 0.47);
+  ctx.lineTo(mouthLeft + mouthWidth - 8 * scale, mouthTop + mouthHeight);
+  ctx.closePath();
+  ctx.clip();
+
+  const fireBase = mouthTop + mouthHeight * 0.89;
+  const flameHeight = mouthHeight * 0.7 * pulse;
+  const flame = ctx.createLinearGradient(0, fireBase - flameHeight, 0, fireBase);
+  flame.addColorStop(0, "rgba(255, 204, 119, 0.1)");
+  flame.addColorStop(0.43, "rgba(247, 137, 54, 0.62)");
+  flame.addColorStop(1, "rgba(164, 56, 27, 0.86)");
+  ctx.fillStyle = flame;
+  ctx.beginPath();
+  ctx.moveTo(mouthLeft, fireBase);
+  ctx.quadraticCurveTo(mouthLeft + mouthWidth * 0.08, fireBase - flameHeight * 0.58, mouthLeft + mouthWidth * 0.24, fireBase - flameHeight * 0.36);
+  ctx.quadraticCurveTo(mouthLeft + mouthWidth * 0.38, fireBase - flameHeight * (0.95 + Math.sin(time / 280) * 0.07), centerX, fireBase - flameHeight * 0.28);
+  ctx.quadraticCurveTo(mouthLeft + mouthWidth * 0.65, fireBase - flameHeight * (0.88 + Math.sin(time / 360) * 0.08), mouthLeft + mouthWidth * 0.78, fireBase - flameHeight * 0.39);
+  ctx.quadraticCurveTo(mouthLeft + mouthWidth * 0.94, fireBase - flameHeight * 0.64, mouthLeft + mouthWidth, fireBase - flameHeight * 0.34);
+  ctx.lineTo(mouthLeft + mouthWidth, fireBase);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = "rgba(236, 186, 128, 0.4)";
+  ctx.lineWidth = 3 * scale;
+  ctx.beginPath();
+  ctx.moveTo(mouthLeft - 7 * scale, mouthTop + mouthHeight);
+  ctx.lineTo(mouthLeft - 7 * scale, mouthTop + mouthWidth * 0.47);
+  ctx.quadraticCurveTo(centerX, mouthTop - mouthWidth * 0.17, mouthLeft + mouthWidth + 7 * scale, mouthTop + mouthWidth * 0.47);
+  ctx.lineTo(mouthLeft + mouthWidth + 7 * scale, mouthTop + mouthHeight);
+  ctx.stroke();
+
+  const shelfY = top + kilnHeight * 0.77;
+  ctx.fillStyle = "#71563f";
+  roundedRect(ctx, left + 24 * scale, shelfY, kilnWidth - 48 * scale, 11 * scale, 2 * scale);
+  ctx.fill();
+  ctx.fillStyle = "rgba(221, 175, 116, 0.18)";
+  ctx.fillRect(left + 25 * scale, shelfY, kilnWidth - 50 * scale, Math.max(1, scale));
+
+  const emberTime = time / 1000;
+  for (let i = 0; i < 26; i += 1) {
+    const phase = i * 2.399;
+    const rise = (emberTime * (18 + (i % 5) * 5) + i * 31) % (height * 0.68);
+    const x = centerX + Math.sin(phase + emberTime * 0.45) * mouthWidth * (0.28 + (i % 4) * 0.08);
+    const y = fireBase - rise;
+    const alpha = Math.max(0, 0.52 * (1 - rise / (height * 0.72)));
+    ctx.fillStyle = `rgba(255, ${156 + (i % 3) * 25}, ${75 + (i % 4) * 16}, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(x, y, (0.8 + (i % 3) * 0.45) * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "rgba(231, 182, 110, 0.34)";
+  ctx.font = `${Math.max(8, 10 * scale)}px monospace`;
+  ctx.fillText("CONE 6  /  REDUCTION", left + 21 * scale, top + kilnHeight - 19 * scale);
 }
 
 function setAngle(value) {
@@ -96,6 +307,7 @@ function fireVessel() {
   const vessel = activeVessel();
   if (!vessel || state.finished) return;
 
+  playUiSound(220, 0.22);
   state.attempts += 1;
   const angleDifference = Math.abs(state.angle - vessel.angle);
   const angleGood = angleDifference <= AIM_TOLERANCE;
@@ -407,10 +619,64 @@ let previousTime = 0;
 function gameLoop(time) {
   const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
   previousTime = time;
-  update(delta);
-  drawFrame();
+  if (gameScreen.hidden) {
+    drawMenuKiln(time);
+  } else {
+    update(delta);
+    drawFrame();
+  }
   window.requestAnimationFrame(gameLoop);
 }
+
+document.getElementById("menu-play").addEventListener("click", () => {
+  playUiSound(520, 0.1);
+  startSurvey();
+});
+document.getElementById("menu-levels").addEventListener("click", () => {
+  playUiSound(470, 0.09);
+  showMenuDialog("levels");
+});
+document.getElementById("menu-instructions").addEventListener("click", () => {
+  playUiSound(470, 0.09);
+  showMenuDialog("instructions");
+});
+document.getElementById("menu-exit").addEventListener("click", () => {
+  playUiSound(350, 0.1);
+  showMenuDialog("exit");
+});
+soundButton.addEventListener("click", () => {
+  state.soundEnabled = !state.soundEnabled;
+  soundButton.setAttribute("aria-pressed", String(state.soundEnabled));
+  soundLabel.textContent = state.soundEnabled ? "Sound on" : "Sound off";
+  document.getElementById("sound-icon").textContent = state.soundEnabled ? "♫" : "♪";
+  playUiSound(620, 0.12);
+});
+document.getElementById("dialog-close").addEventListener("click", () => menuDialog.close());
+menuDialog.addEventListener("click", (event) => {
+  if (event.target === menuDialog) menuDialog.close();
+});
+dialogContent.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest("button");
+  if (!button) return;
+  playUiSound(520, 0.1);
+  if (button.id === "begin-survey" || button.id === "instructions-play") {
+    menuDialog.close();
+    startSurvey();
+  } else if (button.id === "stay-here") {
+    menuDialog.close();
+  } else if (button.id === "close-tab") {
+    window.close();
+    const notice = document.getElementById("exit-notice");
+    if (notice) notice.textContent = "Your browser won't allow this page to close itself. You can close this tab manually.";
+  }
+});
+document.getElementById("home-button").addEventListener("click", () => {
+  playUiSound(420, 0.1);
+  gameScreen.hidden = true;
+  mainMenu.hidden = false;
+  window.scrollTo(0, 0);
+});
 
 angleSlider.addEventListener("input", () => setAngle(angleSlider.value));
 document.getElementById("angle-left").addEventListener("click", () => setAngle(state.angle - 1));
@@ -424,6 +690,8 @@ fireButton.addEventListener("click", fireVessel);
 document.getElementById("restart-button").addEventListener("click", restartGame);
 
 document.addEventListener("keydown", (event) => {
+  if (!gameScreen.hidden && menuDialog.open) return;
+  if (gameScreen.hidden) return;
   if (event.target instanceof HTMLInputElement) return;
   if (event.code === "ArrowLeft" || event.code === "ArrowRight" || event.code === "ArrowUp" || event.code === "ArrowDown" || event.code === "Space") {
     event.preventDefault();

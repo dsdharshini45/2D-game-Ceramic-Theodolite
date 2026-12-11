@@ -1,13 +1,23 @@
 # Ceramic Theodolite
 
-A small, self-contained HTML5 Canvas game prototype about the precision and
-judgment of ceramic firing. Use a theodolite to align each vessel, select its
-glaze, and manage kiln temperature to complete the survey.
+A small, self-contained HTML5 Canvas game about the precision and judgment of
+ceramic firing. Start from the animated kiln main menu, then use a theodolite
+to align each vessel, select its glaze, and manage kiln temperature to complete
+the survey.
 
 ## Run
 
 Open `index.html` in a modern browser. The game has no build step or external
 JavaScript dependencies.
+
+## Main menu
+
+- **Play game**: start the West Chamber survey.
+- **Level selection**: choose the available survey.
+- **Instructions**: review the firing objective and controls.
+- **Sound**: toggle synthesized interface and firing sounds.
+- **Exit**: try to close the tab; browsers that block this action explain how
+  to close it manually.
 
 ## Controls
 

@@ -10,7 +10,56 @@
     <script src="game.js" defer></script>
   </head>
   <body>
-    <main class="game-shell">
+    <main class="main-menu" id="main-menu">
+      <canvas class="menu-kiln" id="menu-kiln" aria-hidden="true"></canvas>
+      <div class="menu-vignette" aria-hidden="true"></div>
+      <header class="menu-header">
+        <a class="wordmark" href="./" aria-label="Ceramic Theodolite home">
+          <span class="wordmark-mark" aria-hidden="true">CT</span>
+          <span>Ceramic <span class="wordmark-light">Theodolite</span></span>
+        </a>
+        <span class="menu-edition">A KILN SURVEY GAME</span>
+      </header>
+
+      <section class="menu-hero" aria-labelledby="menu-title">
+        <p class="menu-kicker"><span></span> THE ART OF A PERFECT FIRING</p>
+        <h1 class="menu-title" id="menu-title">Ceramic<br><em>Theodolite</em></h1>
+        <p class="menu-description">Find your bearing. Read the fire.<br>Make something worth keeping.</p>
+        <nav class="menu-actions" aria-label="Main menu">
+          <button class="menu-button menu-button-primary" id="menu-play" type="button">
+            <span class="menu-button-icon" aria-hidden="true">↗</span> Play game <span class="menu-button-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="menu-button" id="menu-levels" type="button">
+            <span class="menu-button-icon" aria-hidden="true">◈</span> Level selection <span class="menu-button-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="menu-button" id="menu-instructions" type="button">
+            <span class="menu-button-icon" aria-hidden="true">◎</span> Instructions <span class="menu-button-arrow" aria-hidden="true">→</span>
+          </button>
+        </nav>
+        <div class="menu-utility">
+          <button class="utility-button" id="menu-sound" type="button" aria-pressed="false">
+            <span id="sound-icon" aria-hidden="true">♪</span> <span id="sound-label">Sound off</span>
+          </button>
+          <span class="utility-divider" aria-hidden="true"></span>
+          <button class="utility-button" id="menu-exit" type="button"><span aria-hidden="true">↗</span> Exit</button>
+        </div>
+      </section>
+
+      <div class="menu-footer">
+        <span>WEST CHAMBER <i>·</i> CONE 6</span>
+        <span class="menu-footer-note">A STUDY IN SIGHT, GLAZE &amp; FIRE</span>
+        <span>FIELD NOTES <i>№ 01</i></span>
+      </div>
+
+      <dialog class="menu-dialog" id="menu-dialog" aria-labelledby="dialog-title">
+        <button class="dialog-close" id="dialog-close" type="button" aria-label="Close dialog">×</button>
+        <p class="eyebrow" id="dialog-eyebrow">THE FIRING ROOM</p>
+        <h2 id="dialog-title">Choose your survey</h2>
+        <div id="dialog-content"></div>
+      </dialog>
+    </main>
+
+    <main class="game-shell" id="game-screen" hidden>
       <header class="masthead">
         <a class="wordmark" href="./" aria-label="Ceramic Theodolite home">
           <span class="wordmark-mark" aria-hidden="true">CT</span>
@@ -126,7 +175,10 @@
 
       <footer class="page-footer">
         <span>A STUDY IN SIGHT, GLAZE &amp; FIRE</span>
-        <button id="restart-button" class="restart-button" type="button">Restart survey <span aria-hidden="true">↺</span></button>
+        <div class="footer-actions">
+          <button id="home-button" class="restart-button" type="button">Main menu <span aria-hidden="true">⌂</span></button>
+          <button id="restart-button" class="restart-button" type="button">Restart survey <span aria-hidden="true">↺</span></button>
+        </div>
       </footer>
     </main>
   </body>
