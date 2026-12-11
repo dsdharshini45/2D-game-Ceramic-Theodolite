@@ -40,7 +40,9 @@ Its aiming buttons fine-tune by 0.1°; the scope eases toward the selected angle
 - **Level 2 — Cracked Chamber**: aim at anchors A → B and C → D to construct
   two laser viaducts over thermal chasms. Follow the live alignment feedback
   and wait for the green signal before locking a node. Walk the kiln scout to
-  the exit; unsupported gaps stop movement. The crack warning begins at 36
-  seconds and the chamber breaches at 60 seconds. Restart to reset the route
-  and hazard.
+  the exit; unsupported gaps stop movement. Thermal cracks advance through
+  three stages, accelerating from ×1.00 to ×1.50; the warning begins at 36
+  thermal-progress units and the chamber breaches at 60. Earn points for
+  accurate anchors and completed viaducts, plus an exit-time bonus. Victory
+  unlocks Level 3; retry resets the route, score, and hazard.
 

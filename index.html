@@ -79,8 +79,8 @@
               <span class="readout-label" id="progress-label">VESSELS FIRED</span>
               <strong id="progress-value">0 <span>/ 3</span></strong>
               <div class="score-readout" id="score-readout" hidden>
-                <span class="readout-label">ACCURACY SCORE</span>
-                <strong><span id="score-value">0</span><small> / 300</small></strong>
+                <span class="readout-label" id="score-label">ACCURACY SCORE</span>
+                <strong><span id="score-value">0</span><small id="score-max"> / 300</small></strong>
               </div>
             </div>
           </div>
@@ -89,6 +89,22 @@
             <canvas id="game-canvas" width="960" height="540" aria-label="A pottery kiln chamber with a movable theodolite scope, laser beam, and two target nodes">
               Your browser does not support HTML Canvas.
             </canvas>
+            <section class="level-result" id="level-result" hidden role="dialog" aria-modal="false" aria-labelledby="result-title" aria-describedby="result-summary">
+              <div class="result-card">
+                <p class="result-kicker" id="result-kicker">LEVEL 2 · VICTORY</p>
+                <h2 id="result-title">Chamber clear</h2>
+                <p class="result-summary" id="result-summary">The kiln scout reached the exit before the thermal cracks breached the chamber.</p>
+                <div class="result-score">
+                  <span>FINAL SCORE</span>
+                  <strong><span id="result-score">0</span><small> / 1000</small></strong>
+                </div>
+                <p class="result-bonus" id="result-bonus">Thermal time bonus +0</p>
+                <div class="result-actions">
+                  <button class="result-button result-retry" id="retry-level-button" type="button">Retry Level 2</button>
+                  <button class="result-button result-next" id="result-next-button" type="button" hidden>Next Level <span aria-hidden="true">→</span></button>
+                </div>
+              </div>
+            </section>
             <div class="canvas-caption" aria-hidden="true">
               <span><i class="legend-dot legend-aim"></i> <span id="legend-aim-label">SIGHT LINE</span></span>
               <span><i class="legend-dot legend-target"></i> <span id="legend-target-label">ACTIVE VESSEL</span></span>
@@ -130,10 +146,10 @@
               <h2 id="thermal-title">THERMAL CRACKS</h2>
               <span class="thermal-status" id="thermal-status" aria-live="polite">STABLE</span>
             </div>
-            <div class="thermal-meter" id="thermal-meter" role="progressbar" aria-label="Crack spread toward critical kiln supports" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="thermal-meter" id="thermal-meter" role="progressbar" aria-label="Escalating thermal crack spread toward critical kiln supports" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <span class="thermal-fill" id="thermal-fill"></span>
             </div>
-            <p class="thermal-hint" id="thermal-hint">Cracks spread over time. Build both viaducts and reach the kiln exit before they reach critical areas.</p>
+            <p class="thermal-hint" id="thermal-hint">Thermal stages accelerate from ×1.00 to ×1.50. Build both viaducts and reach the exit before breach.</p>
           </section>
 
           <section class="beginner-objective" id="beginner-objective" hidden>

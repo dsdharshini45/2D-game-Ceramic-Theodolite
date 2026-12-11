@@ -18,6 +18,14 @@ const thermalMeter = document.getElementById("thermal-meter");
 const thermalFill = document.getElementById("thermal-fill");
 const thermalStatus = document.getElementById("thermal-status");
 const thermalHint = document.getElementById("thermal-hint");
+const levelResult = document.getElementById("level-result");
+const resultKicker = document.getElementById("result-kicker");
+const resultTitle = document.getElementById("result-title");
+const resultSummary = document.getElementById("result-summary");
+const resultScore = document.getElementById("result-score");
+const resultBonus = document.getElementById("result-bonus");
+const retryLevelButton = document.getElementById("retry-level-button");
+const resultNextButton = document.getElementById("result-next-button");
 const bridgeObjective = document.getElementById("bridge-objective");
 const bridgeInstructions = document.getElementById("bridge-instructions");
 const alignmentFeedback = document.getElementById("alignment-feedback");
@@ -38,6 +46,8 @@ const soundLabel = document.getElementById("sound-label");
 const progressLabel = document.getElementById("progress-label");
 const scoreReadout = document.getElementById("score-readout");
 const scoreValue = document.getElementById("score-value");
+const scoreLabel = document.getElementById("score-label");
+const scoreMax = document.getElementById("score-max");
 const beginnerObjective = document.getElementById("beginner-objective");
 const glazeSection = document.getElementById("glaze-section");
 const heatSection = document.getElementById("heat-section");
@@ -57,6 +67,15 @@ const BEGINNER_TARGETS = [
 ];
 const THERMAL_WARNING_TIME = 36;
 const THERMAL_CRITICAL_TIME = 60;
+const THERMAL_STAGES = [
+  { threshold: 0, label: "I", rate: 1 },
+  { threshold: 18, label: "II", rate: 1.25 },
+  { threshold: 36, label: "III", rate: 1.5 }
+];
+const LEVEL_TWO_MAX_SCORE = 1000;
+const ANCHOR_SCORE = 150;
+const VIADUCT_SCORE = 50;
+const THERMAL_TIME_SCORE = 5;
 const THERMAL_CRITICAL_AREAS = [
   { x: 322, y: 430, label: "GAP ONE" },
   { x: 685, y: 430, label: "GAP TWO" }
@@ -171,6 +190,7 @@ const state = {
   completed: 0,
   attempts: 0,
   score: 0,
+  timeBonus: 0,
   bridgeSpans: [],
   scoutX: SCOUT_START_X,
   scoutY: CRACKED_PLATFORMS[0].y,
@@ -317,7 +337,7 @@ function startSurvey(levelIndex = 0) {
   bridgeObjective.hidden = !isCrackedLevel;
   alignmentFeedback.hidden = !isCrackedLevel;
   scoutControls.hidden = !isCrackedLevel;
-  scoreReadout.hidden = !isBeginnerLevel;
+  scoreReadout.hidden = !isBeginnerLevel && !isCrackedLevel;
   thermalPanel.hidden = !isCrackedLevel;
   angleSlider.step = isCrackedLevel ? "0.1" : "1";
   glazeSection.hidden = isBeginnerLevel || isCrackedLevel;
@@ -546,6 +566,33 @@ function updateAlignmentFeedback() {
   alignmentFeedbackText.textContent = message;
 }
 
+function thermalStageFor(progress) {
+  for (let index = THERMAL_STAGES.length - 1; index >= 0; index -= 1) {
+    if (progress >= THERMAL_STAGES[index].threshold) return THERMAL_STAGES[index];
+  }
+  return THERMAL_STAGES[0];
+}
+
+function updateLevelResult(isThermalLevel) {
+  const showResult = isThermalLevel && state.finished;
+  levelResult.hidden = !showResult;
+  if (!showResult) return;
+
+  levelResult.classList.toggle("is-victory", state.won);
+  levelResult.classList.toggle("is-defeat", state.failed);
+  resultKicker.textContent = state.won ? "LEVEL 2 · VICTORY" : "LEVEL 2 · DEFEAT";
+  resultTitle.textContent = state.won ? "Chamber clear" : "Thermal breach";
+  resultSummary.textContent = state.won
+    ? "The kiln scout reached the exit before the thermal cracks breached the chamber. Level 3 is unlocked."
+    : "The thermal cracks reached critical supports before the scout escaped. Retry to start a fresh run.";
+  resultScore.textContent = String(state.score);
+  resultBonus.textContent = state.won
+    ? `Thermal time bonus +${state.timeBonus}`
+    : "No exit bonus — try a faster route";
+  resultNextButton.hidden = !state.won || state.selectedLevel >= LEVELS.length - 1;
+  resultNextButton.firstChild.textContent = `Next Level · ${LEVELS[state.selectedLevel + 1].name} `;
+}
+
 function setGlaze(glaze) {
   if (!GLAZES[glaze]) return;
   state.glaze = glaze;
@@ -576,7 +623,9 @@ function updateHud() {
   heatMeter.setAttribute("aria-valuenow", String(roundedHeat));
   progressLabel.textContent = isBeginnerLevel ? "TARGETS CONNECTED" : isThermalLevel ? "ANCHORS LOCKED" : "VESSELS FIRED";
   progressValue.innerHTML = `${state.completed} <span>/ ${objectiveCount}</span>`;
-  scoreReadout.hidden = !isBeginnerLevel;
+  scoreReadout.hidden = !isBeginnerLevel && !isThermalLevel;
+  scoreLabel.textContent = isThermalLevel ? "CHAMBER SCORE" : "ACCURACY SCORE";
+  scoreMax.textContent = isThermalLevel ? ` / ${LEVEL_TWO_MAX_SCORE}` : " / 300";
   scoreValue.textContent = String(state.score);
   document.getElementById("fire-label").textContent = isBeginnerLevel
     ? state.finished ? "Targets connected" : "Lock target"
@@ -633,23 +682,25 @@ function updateHud() {
     : 0;
   const crackPercent = Math.round(crackProgress * 100);
   const crackWarning = isThermalLevel && state.crackElapsed >= THERMAL_WARNING_TIME && !state.won && !state.failed;
+  const thermalStage = thermalStageFor(state.crackElapsed);
   thermalFill.style.width = `${crackPercent}%`;
   thermalMeter.setAttribute("aria-valuenow", String(crackPercent));
   thermalMeter.setAttribute("aria-valuetext", `${crackPercent}% spread toward the critical supports`);
   thermalPanel.classList.toggle("is-warning", crackWarning);
   thermalPanel.classList.toggle("is-critical", state.failed);
   const thermalState = state.failed ? "BREACHED" : state.won ? "SAFE" : crackWarning ? "WARNING" : "STABLE";
-  thermalStatus.textContent = `${thermalState} · ${crackPercent}%`;
+  thermalStatus.textContent = `STAGE ${thermalStage.label} · ${thermalState}`;
   thermalHint.textContent = state.failed
     ? "The cracks reached a critical chamber support. Restart Level 2 and build the viaducts sooner."
     : state.won
       ? "The kiln scout reached the exit before the cracks reached critical areas."
       : crackWarning
-        ? "Warning: cracks are nearing the gap supports. Finish the route now."
-        : "Build both viaducts and reach the kiln exit before cracks reach critical areas.";
+        ? `Warning: Stage III cracks are accelerating ×${thermalStage.rate.toFixed(2)}. Reach the exit now.`
+        : `Stage ${thermalStage.label} · crack speed ×${thermalStage.rate.toFixed(2)}. Later stages accelerate; reach the exit before breach.`;
   updateAlignmentFeedback();
+  updateLevelResult(isThermalLevel);
   fireButton.disabled = state.finished;
-  nextLevelButton.hidden = !state.won || state.selectedLevel >= LEVELS.length - 1;
+  nextLevelButton.hidden = !state.won || state.selectedLevel >= LEVELS.length - 1 || isThermalLevel;
 }
 
 function lockBeginnerTarget() {
@@ -760,6 +811,7 @@ function lockCrackedAnchor() {
     return;
   }
 
+  let spanBonus = 0;
   if (state.completed % 2 === 1) {
     const startAnchor = CRACKED_ANCHORS[state.completed - 1];
     if (!canBuildViaduct(startAnchor, anchor)) {
@@ -768,21 +820,24 @@ function lockCrackedAnchor() {
       return;
     }
     state.bridgeSpans.push({ from: startAnchor, to: anchor });
+    spanBonus = VIADUCT_SCORE;
   }
 
+  const anchorPoints = Math.max(80, Math.round(ANCHOR_SCORE - alignment.errorDegrees * 100));
+  state.score += anchorPoints + spanBonus;
   const lockedId = anchor.id;
   state.completed += 1;
   playUiSound(620, 0.18);
   if (state.completed >= CRACKED_ANCHORS.length) {
-    setMessage("Both laser viaducts are built. Guide the kiln scout to the exit with A / D or the arrow buttons.");
+    setMessage(`Both viaducts built! +${anchorPoints + spanBonus} points. Guide the scout to the exit.`);
   } else if (state.completed % 2 === 1) {
     const nextAnchor = CRACKED_ANCHORS[state.completed];
     const spanNumber = Math.ceil(state.completed / 2);
-    setMessage(`Anchor ${lockedId} locked. Aim at ${nextAnchor.id} to build viaduct ${spanNumber}.`);
+    setMessage(`Anchor ${lockedId} locked! +${anchorPoints} points. Aim at ${nextAnchor.id} to build viaduct ${spanNumber}.`);
   } else {
     const spanNumber = state.completed / 2;
     const nextAnchor = CRACKED_ANCHORS[state.completed];
-    setMessage(`Viaduct ${spanNumber} built. The scout can cross that gap. Aim at ${nextAnchor.id} for the next span.`);
+    setMessage(`Viaduct ${spanNumber} built! +${anchorPoints + spanBonus} points. Aim at ${nextAnchor.id} for the next span.`);
   }
   updateHud();
 }
@@ -828,11 +883,13 @@ function moveKilnScout(direction) {
   if (state.scoutX >= SCOUT_EXIT_X) {
     state.finished = true;
     state.won = true;
+    state.timeBonus = Math.max(0, Math.round((THERMAL_CRITICAL_TIME - state.crackElapsed) * THERMAL_TIME_SCORE));
+    state.score += state.timeBonus;
     if (!completedLevels.includes(2)) completedLevels.push(2);
     unlockedLevel = Math.max(unlockedLevel, 3);
     saveLevelProgress();
     playUiSound(760, 0.25);
-    setMessage("The kiln scout reached the exit! Level 2 complete — Cobalt Vault unlocked.");
+    setMessage(`The kiln scout reached the exit! Score ${state.score} / ${LEVEL_TWO_MAX_SCORE} (+${state.timeBonus} time bonus). Level 3 unlocked.`);
   } else {
     playUiSound(340, 0.05);
     setMessage("Scout moved safely across the ceramic path. Keep to the platforms and completed viaducts.");
@@ -903,6 +960,7 @@ function restartGame() {
   state.completed = 0;
   state.attempts = 0;
   state.score = 0;
+  state.timeBonus = 0;
   state.bridgeSpans = [];
   state.scoutX = SCOUT_START_X;
   state.scoutY = CRACKED_PLATFORMS[0].y;
@@ -1760,7 +1818,7 @@ function update(delta) {
   state.heat = Math.max(HEAT_MIN, Math.min(HEAT_MAX, state.heat));
   state.elapsed += delta;
   if (state.selectedLevel === 1 && !state.finished) {
-    state.crackElapsed += delta;
+    state.crackElapsed += delta * thermalStageFor(state.crackElapsed).rate;
     if (!state.crackWarningShown && state.crackElapsed >= THERMAL_WARNING_TIME) {
       state.crackWarningShown = true;
       playUiSound(260, 0.3);
@@ -1847,10 +1905,17 @@ document.getElementById("home-button").addEventListener("click", () => {
   mainMenu.hidden = false;
   window.scrollTo(0, 0);
 });
-nextLevelButton.addEventListener("click", () => {
-  if (!state.finished || state.selectedLevel >= LEVELS.length - 1) return;
+function goToNextLevel() {
+  if (!state.finished || !state.won || state.selectedLevel >= LEVELS.length - 1) return;
   playUiSound(620, 0.12);
   startSurvey(state.selectedLevel + 1);
+}
+
+nextLevelButton.addEventListener("click", goToNextLevel);
+resultNextButton.addEventListener("click", goToNextLevel);
+retryLevelButton.addEventListener("click", () => {
+  playUiSound(420, 0.1);
+  restartGame();
 });
 
 angleSlider.addEventListener("input", () => setAngle(angleSlider.value));
