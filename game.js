@@ -18,6 +18,10 @@ const thermalMeter = document.getElementById("thermal-meter");
 const thermalFill = document.getElementById("thermal-fill");
 const thermalStatus = document.getElementById("thermal-status");
 const thermalHint = document.getElementById("thermal-hint");
+const bridgeObjective = document.getElementById("bridge-objective");
+const bridgeInstructions = document.getElementById("bridge-instructions");
+const scoutControls = document.getElementById("scout-controls");
+const scoutPositionReadout = document.getElementById("scout-position");
 const gameTitle = document.getElementById("game-title");
 const mainMenu = document.getElementById("main-menu");
 const gameScreen = document.getElementById("game-screen");
@@ -52,9 +56,29 @@ const BEGINNER_TARGETS = [
 const THERMAL_WARNING_TIME = 36;
 const THERMAL_CRITICAL_TIME = 60;
 const THERMAL_CRITICAL_AREAS = [
-  { x: 128, y: 500, label: "SCOPE FOOTING" },
-  { x: 755, y: 449, label: "SHELF SUPPORT" }
+  { x: 322, y: 430, label: "GAP ONE" },
+  { x: 685, y: 430, label: "GAP TWO" }
 ];
+const CRACKED_PLATFORMS = [
+  { x: 105, y: 365, width: 225, height: 32 },
+  { x: 410, y: 332, width: 150, height: 32 },
+  { x: 680, y: 365, width: 190, height: 32 }
+];
+const CRACKED_CHASMS = [
+  { x: 330, width: 80, top: 365 },
+  { x: 560, width: 120, top: 332 }
+];
+const CRACKED_ANCHORS = [
+  { id: "A", angle: 26, x: 330, y: 365, platform: 0, side: "right" },
+  { id: "B", angle: 36, x: 410, y: 332, platform: 1, side: "left" },
+  { id: "C", angle: 55, x: 560, y: 332, platform: 1, side: "right" },
+  { id: "D", angle: 70, x: 680, y: 365, platform: 2, side: "left" }
+];
+const CRACKED_ANCHOR_RADIUS = 22;
+const SCOUT_RADIUS = 8;
+const SCOUT_STEP = 16;
+const SCOUT_START_X = 160;
+const SCOUT_EXIT_X = 835;
 const THERMAL_CRACKS = [
   { delay: 0, points: [[960, 529], [914, 519], [879, 493], [839, 502], [808, 482], [778, 475], [755, 449]] },
   { delay: 0.12, points: [[960, 487], [923, 482], [896, 460], [867, 458], [841, 438], [807, 444], [778, 475]] },
@@ -81,16 +105,14 @@ const LEVELS = [
     vessels: []
   },
   {
-    name: "Ember Gallery",
-    icon: "✦",
+    name: "Cracked Chamber",
+    icon: "⌁",
     difficulty: "Steady",
-    description: "Track the embers and finish three firings before thermal cracks reach the kiln supports.",
-    room: "EMBER GALLERY",
-    vessels: [
-      { angle: 33, glaze: "iron", minHeat: 55, maxHeat: 67 },
-      { angle: 56, glaze: "cobalt", minHeat: 67, maxHeat: 78 },
-      { angle: 75, glaze: "celadon", minHeat: 76, maxHeat: 88 }
-    ]
+    description: "Build two laser viaducts across hot chasms, then guide the kiln scout to the exit.",
+    room: "CRACKED CHAMBER",
+    objectiveCount: 4,
+    objectiveLabel: "ANCHORS",
+    vessels: []
   },
   {
     name: "Cobalt Vault",
@@ -145,6 +167,9 @@ const state = {
   completed: 0,
   attempts: 0,
   score: 0,
+  bridgeSpans: [],
+  scoutX: SCOUT_START_X,
+  scoutY: CRACKED_PLATFORMS[0].y,
   crackElapsed: 0,
   crackWarningShown: false,
   message: "Set the sight, choose a glaze, and fire when the kiln is ready.",
@@ -245,22 +270,22 @@ function showMenuDialog(kind) {
       ? "Level progress is saved in this browser."
       : "Browser storage is unavailable; unlocks last only for this visit.";
     dialogContent.innerHTML = `
-      <p class="dialog-copy">Complete a chamber to unlock the next. Your kiln skills will be tested a little more with every firing.</p>
+      <p class="dialog-copy">Complete each chamber to unlock the next. Every field note brings a different kiln challenge.</p>
       <div class="level-grid">${levelCards}</div>
       <div class="level-selection-footer">
         <p class="level-storage-note">${persistenceNote}</p>
         <button class="dialog-action dialog-action-secondary" id="level-back" type="button"><span aria-hidden="true">←</span> Back</button>
       </div>`;
   } else if (kind === "instructions") {
-    dialogEyebrow.textContent = "A MOMENT BEFORE THE FIRE";
+    dialogEyebrow.textContent = "A MOMENT BEFORE THE SURVEY";
     dialogTitle.textContent = "How to play";
     dialogContent.innerHTML = `
-      <p class="dialog-copy">Fire each vessel true by matching its bearing, glaze, and temperature window.</p>
+      <p class="dialog-copy">Follow each chamber's objective. Your controls and success conditions change with the field note.</p>
       <ol class="instruction-list">
-        <li><span>01</span><span><strong>Align the sight.</strong> Move the angle slider or use ← / → until you are within 4° of the vessel.</span></li>
-        <li><span>02</span><span><strong>Choose its glaze.</strong> Select celadon, iron ash, or cobalt; keys 1, 2, and 3 work too.</span></li>
-        <li><span>03</span><span><strong>Tend the kiln.</strong> Hold Add fuel / ↑ to raise heat, or Vent kiln / ↓ to cool it. Match the vessel's range.</span></li>
-        <li><span>04</span><span><strong>Make the firing.</strong> Press Fire vessel or Space. A missed firing costs heat, so tend the kiln between attempts.</span></li>
+        <li><span>01</span><span><strong>Beginner's Kiln.</strong> Aim at both glowing nodes within the displayed tolerance, then press Lock target or Space.</span></li>
+        <li><span>02</span><span><strong>Cracked Chamber.</strong> Aim and lock A → B, then C → D, to build two viaducts before the thermal cracks reach critical areas.</span></li>
+        <li><span>03</span><span><strong>Cross the chamber.</strong> Move the kiln scout with A / D or the on-screen arrows. Unsupported chasms block movement; reach the exit to finish Level 2.</span></li>
+        <li><span>04</span><span><strong>Fire the later vessels.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
       </ol>
       <div class="dialog-actions"><button class="dialog-action" id="instructions-play" type="button">Ready to fire</button></div>`;
   } else {
@@ -281,28 +306,32 @@ function startSurvey(levelIndex = 0) {
   state.selectedLevel = levelIndex;
   vessels = LEVELS[levelIndex].vessels;
   const isBeginnerLevel = levelIndex === 0;
-  const isThermalLevel = levelIndex === 1;
+  const isCrackedLevel = levelIndex === 1;
   gameScreen.classList.toggle("is-beginner-level", isBeginnerLevel);
+  gameScreen.classList.toggle("is-cracked-level", isCrackedLevel);
   beginnerObjective.hidden = !isBeginnerLevel;
+  bridgeObjective.hidden = !isCrackedLevel;
+  scoutControls.hidden = !isCrackedLevel;
   scoreReadout.hidden = !isBeginnerLevel;
-  thermalPanel.hidden = levelIndex !== 1;
-  glazeSection.hidden = isBeginnerLevel;
-  heatSection.hidden = isBeginnerLevel;
-  document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : "Alignment";
-  document.getElementById("legend-aim-label").textContent = isBeginnerLevel ? "LASER SIGHT" : "SIGHT LINE";
-  document.getElementById("legend-target-label").textContent = isBeginnerLevel ? "KILN NODE" : "ACTIVE VESSEL";
+  thermalPanel.hidden = !isCrackedLevel;
+  glazeSection.hidden = isBeginnerLevel || isCrackedLevel;
+  heatSection.hidden = isBeginnerLevel || isCrackedLevel;
+  document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : isCrackedLevel ? "Anchor aim" : "Alignment";
+  document.getElementById("legend-aim-label").textContent = isBeginnerLevel || isCrackedLevel ? "LASER SIGHT" : "SIGHT LINE";
+  document.getElementById("legend-target-label").textContent = isBeginnerLevel ? "KILN NODE" : isCrackedLevel ? "BRIDGE ANCHOR" : "ACTIVE VESSEL";
   document.getElementById("angle-hint").textContent = isBeginnerLevel ? "← → AIM SCOPE" : "← → ANGLE";
-  document.getElementById("panel-title").textContent = isBeginnerLevel ? "AIMING CONSOLE" : "SURVEY CONSOLE";
-  document.getElementById("control-panel").setAttribute("aria-label", isBeginnerLevel ? "Theodolite aiming controls" : "Firing controls");
-  document.getElementById("restart-label").textContent = isBeginnerLevel ? "Restart level" : "Restart survey";
-  document.getElementById("fuel-hint").hidden = isBeginnerLevel;
-  document.getElementById("vent-hint").hidden = isBeginnerLevel;
+  document.getElementById("scout-hint").hidden = !isCrackedLevel;
+  document.getElementById("panel-title").textContent = isBeginnerLevel ? "AIMING CONSOLE" : isCrackedLevel ? "VIADUCT CONSOLE" : "SURVEY CONSOLE";
+  document.getElementById("control-panel").setAttribute("aria-label", isCrackedLevel ? "Viaduct and kiln scout controls" : isBeginnerLevel ? "Theodolite aiming controls" : "Firing controls");
+  document.getElementById("restart-label").textContent = isBeginnerLevel || isCrackedLevel ? "Restart level" : "Restart survey";
+  document.getElementById("fuel-hint").hidden = isBeginnerLevel || isCrackedLevel;
+  document.getElementById("vent-hint").hidden = isBeginnerLevel || isCrackedLevel;
   canvas.setAttribute(
     "aria-label",
     isBeginnerLevel
       ? "The Beginner's Kiln: aim theodolite laser at target A and target B"
-      : isThermalLevel
-        ? "Ember Gallery: fire three ceramic vessels while glowing thermal cracks spread across the kiln floor"
+      : isCrackedLevel
+        ? "Cracked Chamber: build laser viaducts between ceramic platforms and guide the scout across two chasms"
         : "A kiln room with three ceramic vessels and a theodolite aiming line"
   );
   gameTitle.innerHTML = `Level ${levelIndex + 1} <span>· ${LEVELS[levelIndex].name}</span>`;
@@ -465,23 +494,34 @@ function setHeatMode(mode) {
 function updateHud() {
   const isBeginnerLevel = state.selectedLevel === 0;
   const isThermalLevel = state.selectedLevel === 1;
-  const vessel = isBeginnerLevel ? null : activeVessel();
+  const vessel = isBeginnerLevel || isThermalLevel ? null : activeVessel();
   const roundedHeat = Math.round(state.heat);
-  const objectiveCount = isBeginnerLevel ? BEGINNER_TARGETS.length : vessels.length;
+  const objectiveCount = isBeginnerLevel
+    ? BEGINNER_TARGETS.length
+    : isThermalLevel ? CRACKED_ANCHORS.length : vessels.length;
   angleReadout.textContent = `${state.angle}°`;
   heatReadout.textContent = `${roundedHeat}°`;
   heatFill.style.width = `${((state.heat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%`;
   heatMeter.setAttribute("aria-valuenow", String(roundedHeat));
-  progressLabel.textContent = isBeginnerLevel ? "TARGETS CONNECTED" : "VESSELS FIRED";
+  progressLabel.textContent = isBeginnerLevel ? "TARGETS CONNECTED" : isThermalLevel ? "ANCHORS LOCKED" : "VESSELS FIRED";
   progressValue.innerHTML = `${state.completed} <span>/ ${objectiveCount}</span>`;
   scoreReadout.hidden = !isBeginnerLevel;
   scoreValue.textContent = String(state.score);
   document.getElementById("fire-label").textContent = isBeginnerLevel
     ? state.finished ? "Targets connected" : "Lock target"
-    : "Fire vessel";
-  document.querySelector(".fire-icon").textContent = isBeginnerLevel ? "⌖" : "✳";
+    : isThermalLevel
+      ? state.completed >= CRACKED_ANCHORS.length
+        ? "Viaducts built"
+        : state.completed % 2 === 0 ? "Lock anchor" : "Build viaduct"
+      : "Fire vessel";
+  document.querySelector(".fire-icon").textContent = isBeginnerLevel || isThermalLevel ? "⌖" : "✳";
   beginnerObjective.hidden = !isBeginnerLevel;
+  bridgeObjective.hidden = !isThermalLevel;
+  scoutControls.hidden = !isThermalLevel || state.won;
   thermalPanel.hidden = !isThermalLevel;
+  fireButton.hidden = isThermalLevel && state.completed >= CRACKED_ANCHORS.length;
+  document.getElementById("scout-left").disabled = state.finished;
+  document.getElementById("scout-right").disabled = state.finished;
   for (let index = 0; index < BEGINNER_TARGETS.length; index += 1) {
     const node = document.getElementById(`beginner-node-${index + 1}`);
     const connected = index < state.completed;
@@ -490,9 +530,30 @@ function updateHud() {
     node.classList.toggle("is-current", active);
     node.querySelector("strong").textContent = connected ? "CONNECTED" : active ? "AIM HERE" : "WAITING";
   }
+  for (let index = 0; index < CRACKED_ANCHORS.length; index += 1) {
+    const anchor = CRACKED_ANCHORS[index];
+    const item = document.getElementById(`bridge-anchor-${anchor.id}`);
+    const connected = index < state.completed;
+    const active = index === state.completed && !state.finished;
+    item.classList.toggle("is-connected", connected);
+    item.classList.toggle("is-current", active);
+    item.querySelector("strong").textContent = connected ? "LOCKED" : active ? "AIM HERE" : "WAITING";
+  }
+  bridgeInstructions.textContent = state.won
+    ? "The kiln scout reached the exit. The Cracked Chamber is complete."
+    : state.completed >= CRACKED_ANCHORS.length
+      ? "Both viaducts are complete. Guide the scout to the kiln gate with A / D or the arrow buttons."
+      : "Lock anchors A then B, and C then D, to build both spans. Walk the scout with A / D or the arrow buttons; unsupported chasms block movement.";
+  const scoutPosition = state.won
+    ? "AT KILN EXIT"
+    : state.scoutX < 330 ? "PLATFORM 1"
+      : state.scoutX < 410 ? "VIADUCT 1"
+        : state.scoutX < 560 ? "PLATFORM 2"
+          : state.scoutX < 680 ? "VIADUCT 2" : "PLATFORM 3";
+  scoutPositionReadout.textContent = scoutPosition;
   heatRange.textContent = vessel
     ? `Vessel range ${vessel.minHeat}–${vessel.maxHeat}°`
-    : isBeginnerLevel ? "Aim within 6° of the glowing node" : "All vessels fired";
+    : isBeginnerLevel ? "Aim within 6° of the glowing node" : isThermalLevel ? "Aim at A → B, then C → D" : "All vessels fired";
   heatBand.style.left = vessel ? `${((vessel.minHeat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "100%";
   heatBand.style.width = vessel ? `${((vessel.maxHeat - vessel.minHeat) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "0";
   const crackProgress = isThermalLevel
@@ -508,12 +569,12 @@ function updateHud() {
   const thermalState = state.failed ? "BREACHED" : state.won ? "SAFE" : crackWarning ? "WARNING" : "STABLE";
   thermalStatus.textContent = `${thermalState} · ${crackPercent}%`;
   thermalHint.textContent = state.failed
-    ? "The cracks reached a kiln support. Restart Level 2 and align the vessels sooner."
+    ? "The cracks reached a critical chamber support. Restart Level 2 and build the viaducts sooner."
     : state.won
-      ? "All three vessels fired before the cracks reached the supports."
+      ? "The kiln scout reached the exit before the cracks reached critical areas."
       : crackWarning
-        ? "Warning: cracks are nearing the critical supports. Finish the alignment now."
-        : "Cracks spread over time. Complete all three firings before they reach the supports.";
+        ? "Warning: cracks are nearing the gap supports. Finish the route now."
+        : "Build both viaducts and reach the kiln exit before cracks reach critical areas.";
   fireButton.disabled = state.finished;
   nextLevelButton.hidden = !state.won || state.selectedLevel >= LEVELS.length - 1;
 }
@@ -542,7 +603,7 @@ function lockBeginnerTarget() {
     if (!completedLevels.includes(1)) completedLevels.push(1);
     unlockedLevel = Math.max(unlockedLevel, 2);
     saveLevelProgress();
-    setMessage(`Both targets connected! ${state.score} points — Level 2, Ember Gallery, is now unlocked.`);
+    setMessage(`Both targets connected! ${state.score} points — Level 2, Cracked Chamber, is now unlocked.`);
   } else {
     const nextTarget = BEGINNER_TARGETS[state.completed];
     setMessage(`Target ${target.label} connected! +${points} points. Now aim for target ${nextTarget.label} at ${nextTarget.angle}°.`);
@@ -550,9 +611,169 @@ function lockBeginnerTarget() {
   updateHud();
 }
 
+function segmentIntersectsRect(start, end, rect) {
+  const deltaX = end.x - start.x;
+  const deltaY = end.y - start.y;
+  let minimum = 0;
+  let maximum = 1;
+  const boundaries = [
+    [-deltaX, start.x - rect.x],
+    [deltaX, rect.x + rect.width - start.x],
+    [-deltaY, start.y - rect.y],
+    [deltaY, rect.y + rect.height - start.y]
+  ];
+
+  for (const [direction, distance] of boundaries) {
+    if (direction === 0) {
+      if (distance < 0) return false;
+      continue;
+    }
+    const ratio = distance / direction;
+    if (direction < 0) {
+      if (ratio > maximum) return false;
+      minimum = Math.max(minimum, ratio);
+    } else {
+      if (ratio < minimum) return false;
+      maximum = Math.min(maximum, ratio);
+    }
+  }
+  return minimum <= maximum;
+}
+
+function isAnchorOnPlatform(anchor) {
+  const platform = CRACKED_PLATFORMS[anchor.platform];
+  if (!platform || Math.abs(anchor.y - platform.y) > 1) return false;
+  const expectedX = anchor.side === "left" ? platform.x : platform.x + platform.width;
+  return Math.abs(anchor.x - expectedX) <= 1;
+}
+
+function canBuildViaduct(from, to) {
+  if (
+    from.side !== "right" ||
+    to.side !== "left" ||
+    to.platform !== from.platform + 1 ||
+    !isAnchorOnPlatform(from) ||
+    !isAnchorOnPlatform(to)
+  ) {
+    return false;
+  }
+
+  const inset = 0.08;
+  const spanInterior = {
+    start: {
+      x: from.x + (to.x - from.x) * inset,
+      y: from.y + (to.y - from.y) * inset
+    },
+    end: {
+      x: to.x - (to.x - from.x) * inset,
+      y: to.y - (to.y - from.y) * inset
+    }
+  };
+  return !CRACKED_PLATFORMS.some((platform) =>
+    segmentIntersectsRect(spanInterior.start, spanInterior.end, platform)
+  );
+}
+
+function lockCrackedAnchor() {
+  const anchor = CRACKED_ANCHORS[state.completed];
+  if (!anchor || state.finished) return;
+
+  const scopeX = targetX(state.angle);
+  const distance = Math.hypot(scopeX - anchor.x, anchor.y - anchor.y);
+  if (distance > CRACKED_ANCHOR_RADIUS) {
+    playUiSound(170, 0.16);
+    setMessage(`The laser missed anchor ${anchor.id}. Adjust the scope until its reticle touches the glowing anchor.`);
+    updateHud();
+    return;
+  }
+
+  if (state.completed % 2 === 1) {
+    const startAnchor = CRACKED_ANCHORS[state.completed - 1];
+    if (!canBuildViaduct(startAnchor, anchor)) {
+      setMessage(`Collision detected: the span from ${startAnchor.id} to ${anchor.id} intersects a ceramic platform. Re-align the anchors.`);
+      updateHud();
+      return;
+    }
+    state.bridgeSpans.push({ from: startAnchor, to: anchor });
+  }
+
+  const lockedId = anchor.id;
+  state.completed += 1;
+  playUiSound(620, 0.18);
+  if (state.completed >= CRACKED_ANCHORS.length) {
+    setMessage("Both laser viaducts are built. Guide the kiln scout to the exit with A / D or the arrow buttons.");
+  } else if (state.completed % 2 === 1) {
+    const nextAnchor = CRACKED_ANCHORS[state.completed];
+    const spanNumber = Math.ceil(state.completed / 2);
+    setMessage(`Anchor ${lockedId} locked. Aim at ${nextAnchor.id} to build viaduct ${spanNumber}.`);
+  } else {
+    const spanNumber = state.completed / 2;
+    const nextAnchor = CRACKED_ANCHORS[state.completed];
+    setMessage(`Viaduct ${spanNumber} built. The scout can cross that gap. Aim at ${nextAnchor.id} for the next span.`);
+  }
+  updateHud();
+}
+
+function walkSurfaceAt(x) {
+  for (const platform of CRACKED_PLATFORMS) {
+    if (x >= platform.x && x <= platform.x + platform.width) return platform.y;
+  }
+  for (const span of state.bridgeSpans) {
+    const { from, to } = span;
+    if (x < from.x || x > to.x) continue;
+    const ratio = (x - from.x) / (to.x - from.x);
+    return from.y + (to.y - from.y) * ratio;
+  }
+  return null;
+}
+
+function scoutSupportAt(x) {
+  const footPositions = [x - SCOUT_RADIUS, x, x + SCOUT_RADIUS];
+  const surfaces = footPositions.map(walkSurfaceAt);
+  if (surfaces.some((surface) => surface === null)) return null;
+  if (Math.max(...surfaces) - Math.min(...surfaces) > 12) return null;
+  return (surfaces[0] + surfaces[2]) / 2;
+}
+
+function moveKilnScout(direction) {
+  if (state.selectedLevel !== 1 || state.finished) return;
+  const nextX = state.scoutX + direction * SCOUT_STEP;
+  const supportY = scoutSupportAt(nextX);
+  if (supportY === null) {
+    const blockedGap = CRACKED_CHASMS.find((gap) => nextX > gap.x - SCOUT_RADIUS && nextX < gap.x + gap.width + SCOUT_RADIUS);
+    setMessage(
+      blockedGap
+        ? `Chasm collision: no viaduct supports the scout here. Build the span across this gap first.`
+        : "Platform edge collision: the scout is safely stopped at the ledge."
+    );
+    updateHud();
+    return;
+  }
+
+  state.scoutX = nextX;
+  state.scoutY = supportY;
+  if (state.scoutX >= SCOUT_EXIT_X) {
+    state.finished = true;
+    state.won = true;
+    if (!completedLevels.includes(2)) completedLevels.push(2);
+    unlockedLevel = Math.max(unlockedLevel, 3);
+    saveLevelProgress();
+    playUiSound(760, 0.25);
+    setMessage("The kiln scout reached the exit! Level 2 complete — Cobalt Vault unlocked.");
+  } else {
+    playUiSound(340, 0.05);
+    setMessage("Scout moved safely across the ceramic path. Keep to the platforms and completed viaducts.");
+  }
+  updateHud();
+}
+
 function fireVessel() {
   if (state.selectedLevel === 0) {
     lockBeginnerTarget();
+    return;
+  }
+  if (state.selectedLevel === 1) {
+    lockCrackedAnchor();
     return;
   }
   const vessel = activeVessel();
@@ -599,13 +820,19 @@ function fireVessel() {
 function restartGame() {
   const firstVessel = vessels[0];
   const isBeginnerLevel = state.selectedLevel === 0;
-  state.angle = isBeginnerLevel ? BEGINNER_START_ANGLE : firstVessel.angle;
-  state.heat = isBeginnerLevel ? 58 : (firstVessel.minHeat + firstVessel.maxHeat) / 2;
+  const isCrackedLevel = state.selectedLevel === 1;
+  state.angle = isBeginnerLevel
+    ? BEGINNER_START_ANGLE
+    : isCrackedLevel ? CRACKED_ANCHORS[0].angle : firstVessel.angle;
+  state.heat = isBeginnerLevel || isCrackedLevel ? 58 : (firstVessel.minHeat + firstVessel.maxHeat) / 2;
   state.heatMode = "hold";
-  state.glaze = isBeginnerLevel ? "celadon" : firstVessel.glaze;
+  state.glaze = isBeginnerLevel || isCrackedLevel ? "celadon" : firstVessel.glaze;
   state.completed = 0;
   state.attempts = 0;
   state.score = 0;
+  state.bridgeSpans = [];
+  state.scoutX = SCOUT_START_X;
+  state.scoutY = CRACKED_PLATFORMS[0].y;
   state.crackElapsed = 0;
   state.crackWarningShown = false;
   state.finished = false;
@@ -617,7 +844,7 @@ function restartGame() {
   setMessage(isBeginnerLevel
     ? `Tutorial 1/2: move the aiming scope with the slider or ← →, line it up within ${BEGINNER_AIM_TOLERANCE}° of target A, and press Lock target or Space.`
     : state.selectedLevel === 1
-      ? "Thermal objective: align and fire all three vessels before the glowing cracks reach the marked kiln supports."
+      ? "Cracked Chamber: lock A → B, then C → D, to build both viaducts. Move the scout with A / D or the arrow buttons; unbridged chasms block the route. Reach the exit before the cracks spread."
       : "Set the sight, choose a glaze, and fire when the kiln is ready.");
   updateHud();
 }
@@ -1043,16 +1270,328 @@ function drawThermalCriticalAreas() {
   }
 }
 
+function drawCrackedChamberBackground() {
+  const ctx = context;
+  const backdrop = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  backdrop.addColorStop(0, "#1a1922");
+  backdrop.addColorStop(0.52, "#302129");
+  backdrop.addColorStop(1, "#1a171b");
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  const kilnGlow = ctx.createRadialGradient(515, 390, 14, 515, 390, 480);
+  kilnGlow.addColorStop(0, "rgba(224, 88, 42, 0.18)");
+  kilnGlow.addColorStop(0.48, "rgba(151, 59, 39, 0.11)");
+  kilnGlow.addColorStop(1, "rgba(151, 59, 39, 0)");
+  ctx.fillStyle = kilnGlow;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  ctx.fillStyle = "rgba(13, 13, 19, 0.73)";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(WIDTH, 0);
+  ctx.lineTo(WIDTH, 300);
+  ctx.quadraticCurveTo(840, 88, 660, 78);
+  ctx.lineTo(300, 78);
+  ctx.quadraticCurveTo(120, 88, 0, 300);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(183, 133, 119, 0.14)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(32, 326);
+  ctx.quadraticCurveTo(115, 117, 480, 98);
+  ctx.quadraticCurveTo(846, 117, 928, 326);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(226, 106, 57, 0.11)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(65, 349);
+  ctx.quadraticCurveTo(170, 150, 480, 137);
+  ctx.quadraticCurveTo(790, 150, 895, 349);
+  ctx.stroke();
+
+  for (let column = 0; column < 8; column += 1) {
+    const x = 70 + column * 118;
+    ctx.strokeStyle = "rgba(204, 157, 145, 0.07)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, 104 + (column % 2) * 13);
+    ctx.lineTo(x + 24, 311);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(225, 144, 102, 0.07)";
+    ctx.fillRect(x - 5, 176, 34, 3);
+  }
+
+  ctx.fillStyle = "#29242a";
+  ctx.fillRect(0, 419, WIDTH, 121);
+  const floorGlow = ctx.createLinearGradient(0, 419, 0, 540);
+  floorGlow.addColorStop(0, "rgba(205, 88, 48, 0.14)");
+  floorGlow.addColorStop(1, "rgba(205, 88, 48, 0)");
+  ctx.fillStyle = floorGlow;
+  ctx.fillRect(0, 419, WIDTH, 121);
+  ctx.fillStyle = "rgba(10, 9, 12, 0.38)";
+  ctx.fillRect(0, 419, WIDTH, 5);
+
+  ctx.fillStyle = "rgba(224, 193, 184, 0.58)";
+  ctx.font = "10px monospace";
+  ctx.fillText("KILN 02  /  CRACKED CHAMBER", 24, 29);
+  ctx.fillStyle = "rgba(243, 145, 91, 0.62)";
+  ctx.textAlign = "right";
+  ctx.fillText("LASER VIADUCT  ·  THERMAL WATCH", WIDTH - 24, 29);
+  ctx.textAlign = "left";
+}
+
+function drawChasm(chasm, index) {
+  const ctx = context;
+  const gradient = ctx.createLinearGradient(0, chasm.top, 0, HEIGHT);
+  gradient.addColorStop(0, "#100f15");
+  gradient.addColorStop(0.55, "#171319");
+  gradient.addColorStop(1, "#4c1d17");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(chasm.x, chasm.top, chasm.width, HEIGHT - chasm.top);
+
+  const fire = ctx.createRadialGradient(
+    chasm.x + chasm.width / 2,
+    524,
+    2,
+    chasm.x + chasm.width / 2,
+    524,
+    chasm.width * 0.76
+  );
+  fire.addColorStop(0, "rgba(255, 143, 59, 0.72)");
+  fire.addColorStop(0.22, "rgba(231, 74, 35, 0.48)");
+  fire.addColorStop(1, "rgba(231, 74, 35, 0)");
+  ctx.fillStyle = fire;
+  ctx.fillRect(chasm.x - 12, 470, chasm.width + 24, 70);
+
+  ctx.strokeStyle = "rgba(255, 139, 73, 0.64)";
+  ctx.shadowColor = "#e9562e";
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(chasm.x, chasm.top + 2);
+  ctx.lineTo(chasm.x + chasm.width, chasm.top + 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(251, 157, 95, 0.44)";
+  ctx.font = "7px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(`CHASM 0${index + 1}`, chasm.x + chasm.width / 2, 450);
+  ctx.textAlign = "left";
+}
+
+function drawCeramicPlatforms() {
+  const ctx = context;
+  CRACKED_PLATFORMS.forEach((platform, index) => {
+    const shadow = ctx.createLinearGradient(0, platform.y, 0, platform.y + platform.height + 16);
+    shadow.addColorStop(0, "rgba(255, 118, 58, 0.2)");
+    shadow.addColorStop(1, "rgba(255, 118, 58, 0)");
+    ctx.fillStyle = shadow;
+    ctx.fillRect(platform.x - 8, platform.y, platform.width + 16, platform.height + 17);
+
+    const ceramic = ctx.createLinearGradient(platform.x, platform.y, platform.x, platform.y + platform.height);
+    ceramic.addColorStop(0, "#b9a59a");
+    ceramic.addColorStop(0.18, "#776b70");
+    ceramic.addColorStop(1, "#3b343c");
+    ctx.fillStyle = ceramic;
+    roundedRect(ctx, platform.x, platform.y, platform.width, platform.height, 5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(234, 207, 183, 0.54)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(247, 224, 194, 0.48)";
+    roundedRect(ctx, platform.x + 4, platform.y + 3, platform.width - 8, 3, 1.5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(34, 26, 29, 0.42)";
+    ctx.lineWidth = 1;
+    for (let tile = 1; tile < Math.floor(platform.width / 36); tile += 1) {
+      const tileX = platform.x + tile * 36;
+      ctx.beginPath();
+      ctx.moveTo(tileX, platform.y + 7);
+      ctx.lineTo(tileX - 2, platform.y + platform.height - 4);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = index === 1 ? "rgba(242, 178, 117, 0.32)" : "rgba(222, 130, 90, 0.26)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(platform.x + platform.width * 0.55, platform.y + 8);
+    ctx.lineTo(platform.x + platform.width * 0.52, platform.y + 14);
+    ctx.lineTo(platform.x + platform.width * 0.58, platform.y + 20);
+    ctx.lineTo(platform.x + platform.width * 0.54, platform.y + 25);
+    ctx.stroke();
+  });
+}
+
+function drawViaductSpan(span, index) {
+  const ctx = context;
+  const { from, to } = span;
+  const angle = Math.atan2(to.y - from.y, to.x - from.x);
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.shadowColor = "#f08349";
+  ctx.shadowBlur = 16;
+  ctx.strokeStyle = "rgba(237, 129, 70, 0.42)";
+  ctx.lineWidth = 17;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y - 2);
+  ctx.lineTo(to.x, to.y - 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#513a35";
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.stroke();
+  ctx.strokeStyle = "#e4ad70";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y - 1);
+  ctx.lineTo(to.x, to.y - 1);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255, 229, 174, 0.9)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y - 2);
+  ctx.lineTo(to.x, to.y - 2);
+  ctx.stroke();
+
+  const plates = Math.max(2, Math.floor(distance / 16));
+  for (let plate = 0; plate <= plates; plate += 1) {
+    const ratio = plate / plates;
+    const x = from.x + (to.x - from.x) * ratio;
+    const y = from.y + (to.y - from.y) * ratio;
+    ctx.save();
+    ctx.translate(x, y - 1);
+    ctx.rotate(angle);
+    ctx.fillStyle = plate % 2 === 0 ? "#c79a6c" : "#b1815d";
+    roundedRect(ctx, -5, -5, 10, 10, 1.5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 224, 173, 0.68)";
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = "rgba(246, 202, 144, 0.75)";
+  ctx.font = "7px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(`VIADUCT 0${index + 1}`, (from.x + to.x) / 2, (from.y + to.y) / 2 - 13);
+  ctx.textAlign = "left";
+  ctx.restore();
+}
+
+function drawCrackedAnchors() {
+  const ctx = context;
+  CRACKED_ANCHORS.forEach((anchor, index) => {
+    const connected = index < state.completed;
+    const active = index === state.completed && !state.finished;
+    const pulse = 0.7 + Math.sin(state.elapsed * 3.4 + index) * 0.18;
+    const color = connected ? "#a8cc94" : "#ffd08b";
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = active ? 17 * pulse : connected ? 10 : 4;
+    ctx.fillStyle = connected ? "rgba(102, 143, 91, 0.84)" : "rgba(63, 42, 37, 0.94)";
+    ctx.strokeStyle = connected ? "#b9dda0" : `rgba(255, 207, 137, ${active ? pulse : 0.78})`;
+    ctx.lineWidth = active ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.arc(anchor.x, anchor.y, active ? 12 + pulse : 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = connected ? "#e4f2d3" : "#ffe3b2";
+    ctx.font = "bold 9px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(connected ? "✓" : anchor.id, anchor.x, anchor.y);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "rgba(245, 220, 187, 0.82)";
+    ctx.font = "7px monospace";
+    ctx.fillText(`ANCHOR ${anchor.id}`, anchor.x, anchor.y - 21);
+    ctx.restore();
+  });
+}
+
+function drawKilnExit() {
+  const ctx = context;
+  const x = SCOUT_EXIT_X + 9;
+  const baseY = CRACKED_PLATFORMS[2].y;
+  const pulse = 0.72 + Math.sin(state.elapsed * 3.2) * 0.2;
+  ctx.save();
+  ctx.strokeStyle = state.won ? `rgba(187, 224, 158, ${pulse})` : `rgba(238, 193, 126, ${pulse})`;
+  ctx.shadowColor = state.won ? "#9cc77c" : "#ef9854";
+  ctx.shadowBlur = 14 * pulse;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x - 21, baseY);
+  ctx.lineTo(x - 21, baseY - 43);
+  ctx.quadraticCurveTo(x, baseY - 70, x + 21, baseY - 43);
+  ctx.lineTo(x + 21, baseY);
+  ctx.stroke();
+  ctx.fillStyle = state.won ? "rgba(156, 199, 124, 0.15)" : "rgba(229, 132, 72, 0.12)";
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(247, 216, 173, 0.86)";
+  ctx.font = "8px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("KILN EXIT", x, baseY - 77);
+  ctx.restore();
+}
+
+function drawKilnScout() {
+  const ctx = context;
+  const x = state.scoutX;
+  const y = state.scoutY - SCOUT_RADIUS;
+  ctx.fillStyle = "rgba(10, 9, 11, 0.5)";
+  ctx.beginPath();
+  ctx.ellipse(x, state.scoutY + 2, 12, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const ceramic = ctx.createRadialGradient(x - 3, y - 4, 1, x, y, SCOUT_RADIUS + 4);
+  ceramic.addColorStop(0, state.won ? "#f0e2bd" : "#f1d6b1");
+  ceramic.addColorStop(0.55, state.won ? "#97b881" : "#d59b68");
+  ceramic.addColorStop(1, "#59453e");
+  ctx.fillStyle = ceramic;
+  ctx.strokeStyle = state.won ? "#d9f0c2" : "#f4c985";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, SCOUT_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#49332d";
+  ctx.beginPath();
+  ctx.arc(x, y - 1, 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCrackedChamberFrame() {
+  drawCrackedChamberBackground();
+  drawThermalCracks();
+  CRACKED_CHASMS.forEach(drawChasm);
+  drawThermalCriticalAreas();
+  drawCeramicPlatforms();
+  state.bridgeSpans.forEach(drawViaductSpan);
+  drawKilnExit();
+  drawCrackedAnchors();
+  drawKilnScout();
+  const activeAnchor = CRACKED_ANCHORS[Math.min(state.completed, CRACKED_ANCHORS.length - 1)];
+  drawTheodolite(activeAnchor.y, true);
+}
+
 function drawFrame() {
   context.clearRect(0, 0, WIDTH, HEIGHT);
   if (state.selectedLevel === 0) {
     drawBeginnerFrame();
     return;
   }
+  if (state.selectedLevel === 1) {
+    drawCrackedChamberFrame();
+    return;
+  }
   drawBackground();
-  if (state.selectedLevel === 1) drawThermalCracks();
   drawShelf();
-  if (state.selectedLevel === 1) drawThermalCriticalAreas();
   vessels.forEach((vessel, index) => drawVessel(vessel, index, state.elapsed));
   drawTheodolite();
 }
@@ -1072,12 +1611,12 @@ function update(delta) {
     if (!state.crackWarningShown && state.crackElapsed >= THERMAL_WARNING_TIME) {
       state.crackWarningShown = true;
       playUiSound(260, 0.3);
-      setMessage("Thermal warning: cracks are nearing the critical supports. Finish the alignment now!");
+      setMessage("Thermal warning: cracks are nearing the gap supports. Finish the viaduct route now!");
     }
     if (state.crackElapsed >= THERMAL_CRITICAL_TIME) {
       state.finished = true;
       state.failed = true;
-      setMessage("Thermal breach! The cracks reached the kiln supports. Restart Level 2 and align the vessels sooner.");
+      setMessage("Thermal breach! The cracks reached the chamber supports. Restart Level 2 and build the viaducts sooner.");
       updateHud();
     }
   }
@@ -1169,12 +1708,19 @@ document.querySelectorAll(".glaze-option").forEach((button) => {
 });
 document.getElementById("fuel-button").addEventListener("click", () => setHeatMode("fuel"));
 document.getElementById("vent-button").addEventListener("click", () => setHeatMode("vent"));
+document.getElementById("scout-left").addEventListener("click", () => moveKilnScout(-1));
+document.getElementById("scout-right").addEventListener("click", () => moveKilnScout(1));
 fireButton.addEventListener("click", fireVessel);
 document.getElementById("restart-button").addEventListener("click", restartGame);
 
 document.addEventListener("keydown", (event) => {
   if (!gameScreen.hidden && menuDialog.open) return;
   if (gameScreen.hidden) return;
+  if (state.selectedLevel === 1 && (event.key.toLowerCase() === "a" || event.key.toLowerCase() === "d")) {
+    event.preventDefault();
+    moveKilnScout(event.key.toLowerCase() === "a" ? -1 : 1);
+    return;
+  }
   if (event.target instanceof HTMLInputElement) {
     if (event.code === "Space") {
       event.preventDefault();

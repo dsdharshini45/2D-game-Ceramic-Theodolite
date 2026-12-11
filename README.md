@@ -15,7 +15,7 @@ JavaScript dependencies.
 - **Play game**: start Level 1, The Beginner's Kiln.
 - **Level selection**: choose an unlocked chamber; completing a level unlocks
   the next one.
-- **Instructions**: review the firing objective and controls.
+- **Instructions**: review the chamber objectives and controls.
 - **Sound**: toggle synthesized interface and firing sounds.
 - **Exit**: try to close the tab; browsers that block this action explain how
   to close it manually.
@@ -25,16 +25,19 @@ JavaScript dependencies.
 - **Left / Right**: adjust the theodolite angle or aiming scope
 - **1 / 2 / 3**: select celadon, iron ash, or cobalt glaze
 - **Up / Down**: add fuel or vent the kiln; press again to return to steady cooling
-- **Space**: lock a kiln target or fire the active vessel
+- **A / D**: move the Level 2 kiln scout across supported platforms and viaducts
+- **Space**: lock an anchor/target or fire the active vessel
 - **R**: restart the current level
 
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
+Level 2 also has touch-friendly scout movement buttons.
 
 ## Level mechanics
 
 - **Level 1 — The Beginner's Kiln**: align and lock two targets within the
   aiming tolerance to earn an accuracy score.
-- **Level 2 — Ember Gallery**: fire all three vessels before thermal cracks
-  reach the kiln supports. The warning begins as the crack meter fills; restart
-  the level to reset the hazard.
+- **Level 2 — Cracked Chamber**: aim at anchors A → B and C → D to construct
+  two laser viaducts over thermal chasms. Walk the kiln scout to the exit;
+  unsupported gaps stop movement. The crack warning begins at 36 seconds and
+  the chamber breaches at 60 seconds. Restart to reset the route and hazard.
 

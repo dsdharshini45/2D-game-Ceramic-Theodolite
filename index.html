@@ -129,7 +129,7 @@
             <div class="thermal-meter" id="thermal-meter" role="progressbar" aria-label="Crack spread toward critical kiln supports" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <span class="thermal-fill" id="thermal-fill"></span>
             </div>
-            <p class="thermal-hint" id="thermal-hint">Cracks are spreading. Complete the three firings before they reach the supports.</p>
+            <p class="thermal-hint" id="thermal-hint">Cracks spread over time. Build both viaducts and reach the kiln exit before they reach critical areas.</p>
           </section>
 
           <section class="beginner-objective" id="beginner-objective" hidden>
@@ -142,6 +142,32 @@
               <li id="beginner-node-1"><span class="node-index">A</span><span>First target</span><strong>WAITING</strong></li>
               <li id="beginner-node-2"><span class="node-index">B</span><span>Second target</span><strong>WAITING</strong></li>
             </ol>
+          </section>
+
+          <section class="bridge-objective" id="bridge-objective" hidden aria-labelledby="bridge-title">
+            <div class="section-heading">
+              <h2 id="bridge-title">VIADUCT PLAN</h2>
+              <span class="micro-label">A → B · C → D</span>
+            </div>
+            <p class="objective-hint" id="bridge-instructions">Lock anchors A then B, and C then D, to build both spans. Walk the scout with A / D or the arrow buttons; unsupported chasms block movement.</p>
+            <ol class="bridge-target-list">
+              <li id="bridge-anchor-A"><span class="node-index">A</span><span>First ledge</span><strong>WAITING</strong></li>
+              <li id="bridge-anchor-B"><span class="node-index">B</span><span>First landing</span><strong>WAITING</strong></li>
+              <li id="bridge-anchor-C"><span class="node-index">C</span><span>Second ledge</span><strong>WAITING</strong></li>
+              <li id="bridge-anchor-D"><span class="node-index">D</span><span>Exit landing</span><strong>WAITING</strong></li>
+            </ol>
+          </section>
+
+          <section class="scout-controls" id="scout-controls" hidden aria-labelledby="scout-title">
+            <div class="section-heading">
+              <h2 id="scout-title">KILN SCOUT</h2>
+              <span class="micro-label" id="scout-position" aria-live="polite">ON PLATFORM 1</span>
+            </div>
+            <p class="scout-hint">Move across supported surfaces. A chasm without a viaduct is a solid stop.</p>
+            <div class="button-pair scout-buttons">
+              <button class="small-button" id="scout-left" type="button" aria-label="Move kiln scout left">←</button>
+              <button class="small-button" id="scout-right" type="button" aria-label="Move kiln scout right">→</button>
+            </div>
           </section>
 
           <section class="control-section" id="glaze-section">
@@ -199,7 +225,7 @@
           </button>
 
           <div class="keyboard-hint">
-            <span id="angle-hint">← → ANGLE</span><span id="fuel-hint">↑ FUEL</span><span id="vent-hint">↓ VENT</span>
+            <span id="angle-hint">← → ANGLE</span><span id="fuel-hint">↑ FUEL</span><span id="vent-hint">↓ VENT</span><span id="scout-hint" hidden>A / D SCOUT</span>
           </div>
         </aside>
       </section>

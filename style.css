@@ -365,6 +365,104 @@ h1 span {
   background: linear-gradient(135deg, rgba(174, 116, 62, 0.09), transparent 70%);
 }
 
+.bridge-objective {
+  padding: 15px 17px 16px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(180, 77, 42, 0.12), transparent 72%);
+}
+
+.bridge-objective .section-heading,
+.scout-controls .section-heading {
+  min-height: 16px;
+  margin-bottom: 9px;
+}
+
+.bridge-objective .section-heading h2,
+.scout-controls .section-heading h2 {
+  color: #d7935d;
+  font-size: 8px;
+  letter-spacing: 0.11em;
+}
+
+.bridge-target-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bridge-target-list li {
+  min-height: 29px;
+  display: grid;
+  grid-template-columns: 21px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid rgba(238, 221, 193, 0.08);
+  border-radius: 3px;
+  color: #aaa295;
+  font-size: 8px;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.bridge-target-list li.is-current {
+  border-color: rgba(231, 182, 110, 0.42);
+  background: rgba(211, 167, 106, 0.09);
+  color: #f0dfc2;
+}
+
+.bridge-target-list li.is-connected {
+  border-color: rgba(145, 170, 136, 0.35);
+  color: #b9cca9;
+}
+
+.bridge-target-list strong {
+  color: #827a6e;
+  font: 7px "DM Mono", monospace;
+  letter-spacing: 0.05em;
+}
+
+.bridge-target-list .is-current strong {
+  color: #e8bd7a;
+}
+
+.bridge-target-list .is-connected strong {
+  color: #a8c991;
+}
+
+.scout-controls {
+  padding: 13px 17px 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(83, 106, 78, 0.06);
+}
+
+.scout-hint {
+  margin: 0 0 10px;
+  color: #a99f91;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.scout-buttons .small-button {
+  height: 32px;
+  border-color: #56624d;
+  background: #282b25;
+  color: #d5e0c4;
+  touch-action: manipulation;
+}
+
+.scout-buttons .small-button:hover {
+  border-color: #8ca27a;
+  background: #30362c;
+}
+
+.scout-buttons .small-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .objective-hint {
   margin: 0 0 13px;
   color: #c3b9a8;
@@ -1379,6 +1477,12 @@ button:focus-visible {
     grid-column: 1 / -1;
     border-right: 0;
   }
+
+    .bridge-objective,
+    .scout-controls {
+      grid-column: 1 / -1;
+      border-right: 0;
+    }
 
   .control-section:nth-of-type(3) {
     border-right: 0;
