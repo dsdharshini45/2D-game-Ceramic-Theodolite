@@ -13,7 +13,8 @@ JavaScript dependencies.
 ## Main menu
 
 - **Play game**: start the West Chamber survey.
-- **Level selection**: choose the available survey.
+- **Level selection**: choose an unlocked chamber; completing a level unlocks
+  the next one.
 - **Instructions**: review the firing objective and controls.
 - **Sound**: toggle synthesized interface and firing sounds.
 - **Exit**: try to close the tab; browsers that block this action explain how

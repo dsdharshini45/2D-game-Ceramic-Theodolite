@@ -12,6 +12,8 @@ const heatRange = document.getElementById("heat-range");
 const progressValue = document.getElementById("progress-value");
 const gameMessage = document.getElementById("game-message");
 const fireButton = document.getElementById("fire-button");
+const nextLevelButton = document.getElementById("next-level-button");
+const gameTitle = document.getElementById("game-title");
 const mainMenu = document.getElementById("main-menu");
 const gameScreen = document.getElementById("game-screen");
 const menuCanvas = document.getElementById("menu-kiln");
@@ -36,13 +38,77 @@ const GLAZES = {
   cobalt: { color: "#819cb7", dark: "#455d7c", label: "Cobalt" }
 };
 
-const vessels = [
-  { angle: 27, glaze: "celadon", minHeat: 50, maxHeat: 66 },
-  { angle: 50, glaze: "iron", minHeat: 62, maxHeat: 78 },
-  { angle: 73, glaze: "cobalt", minHeat: 72, maxHeat: 88 }
+const LEVELS = [
+  {
+    name: "West Chamber",
+    icon: "◒",
+    difficulty: "Gentle",
+    description: "Find your rhythm with a calm flame and three forgiving firings.",
+    room: "WEST CHAMBER",
+    vessels: [
+      { angle: 27, glaze: "celadon", minHeat: 50, maxHeat: 66 },
+      { angle: 50, glaze: "iron", minHeat: 62, maxHeat: 78 },
+      { angle: 73, glaze: "cobalt", minHeat: 72, maxHeat: 88 }
+    ]
+  },
+  {
+    name: "Ember Gallery",
+    icon: "✦",
+    difficulty: "Steady",
+    description: "Track the dancing embers through warmer, narrower firing windows.",
+    room: "EMBER GALLERY",
+    vessels: [
+      { angle: 33, glaze: "iron", minHeat: 55, maxHeat: 67 },
+      { angle: 56, glaze: "cobalt", minHeat: 67, maxHeat: 78 },
+      { angle: 75, glaze: "celadon", minHeat: 76, maxHeat: 88 }
+    ]
+  },
+  {
+    name: "Cobalt Vault",
+    icon: "◈",
+    difficulty: "Focused",
+    description: "Read the cool blue glazes against a shifting, high-heat kiln.",
+    room: "COBALT VAULT",
+    vessels: [
+      { angle: 22, glaze: "cobalt", minHeat: 45, maxHeat: 58 },
+      { angle: 45, glaze: "celadon", minHeat: 65, maxHeat: 75 },
+      { angle: 69, glaze: "iron", minHeat: 77, maxHeat: 87 }
+    ]
+  },
+  {
+    name: "Ashen Kiln",
+    icon: "≋",
+    difficulty: "Demanding",
+    description: "Austere ash glazes leave little room for a wavering sight or flame.",
+    room: "ASHEN KILN",
+    vessels: [
+      { angle: 18, glaze: "iron", minHeat: 56, maxHeat: 66 },
+      { angle: 42, glaze: "cobalt", minHeat: 69, maxHeat: 78 },
+      { angle: 62, glaze: "celadon", minHeat: 80, maxHeat: 88 }
+    ]
+  },
+  {
+    name: "Celadon Crown",
+    icon: "✺",
+    difficulty: "Master",
+    description: "Master the last chamber: precise angles and the hottest fire yet.",
+    room: "CELADON CROWN",
+    vessels: [
+      { angle: 20, glaze: "celadon", minHeat: 54, maxHeat: 62 },
+      { angle: 48, glaze: "iron", minHeat: 71, maxHeat: 79 },
+      { angle: 78, glaze: "cobalt", minHeat: 83, maxHeat: 91 }
+    ]
+  }
 ];
+const LEVEL_PROGRESS_KEY = "ceramic-theodolite-level-progress-v1";
+
+let vessels = LEVELS[0].vessels;
+let unlockedLevel = 1;
+let completedLevels = [];
+let progressStorageAvailable = true;
 
 const state = {
+  selectedLevel: 0,
   angle: 27,
   heat: 58,
   heatMode: "hold",
@@ -55,6 +121,33 @@ const state = {
   hudElapsed: 0,
   soundEnabled: false
 };
+
+function loadLevelProgress() {
+  try {
+    const savedProgress = window.localStorage.getItem(LEVEL_PROGRESS_KEY);
+    if (!savedProgress) return;
+    const savedLevels = new Set(savedProgress
+      .split(",")
+      .map(Number)
+      .filter((level) => Number.isInteger(level) && level >= 1 && level <= LEVELS.length));
+    for (let level = 1; level <= LEVELS.length && savedLevels.has(level); level += 1) {
+      completedLevels.push(level);
+    }
+    unlockedLevel = Math.min(LEVELS.length, completedLevels.length + 1);
+  } catch (error) {
+    progressStorageAvailable = false;
+    console.warn("Level progress could not be loaded from browser storage.", error);
+  }
+}
+
+function saveLevelProgress() {
+  try {
+    window.localStorage.setItem(LEVEL_PROGRESS_KEY, completedLevels.join(","));
+  } catch (error) {
+    progressStorageAvailable = false;
+    console.error("Level progress could not be saved to browser storage.", error);
+  }
+}
 
 function activeVessel() {
   return vessels[state.completed] || null;
@@ -89,21 +182,41 @@ function playUiSound(frequency, duration) {
 }
 
 function showMenuDialog(kind) {
+  menuDialog.classList.toggle("is-level-picker", kind === "levels");
   if (kind === "levels") {
     dialogEyebrow.textContent = "SELECT A FIELD NOTE";
-    dialogTitle.textContent = "Choose your survey";
+    dialogTitle.textContent = "Choose your level";
+    const levelCards = LEVELS.map((level, index) => {
+      const levelNumber = index + 1;
+      const isLocked = levelNumber > unlockedLevel;
+      const isCompleted = completedLevels.includes(levelNumber);
+      const stateLabel = isLocked ? "LOCKED" : isCompleted ? "CLEARED" : "AVAILABLE";
+      const accessibleState = isLocked ? "locked" : isCompleted ? "completed" : "unlocked";
+      return `
+        <button class="level-card${isLocked ? " is-locked" : ""}${isCompleted ? " is-completed" : ""}"
+          type="button" data-level-index="${index}" ${isLocked ? "disabled" : ""}
+          aria-label="Level ${levelNumber}: ${level.name}, ${level.difficulty} difficulty, ${accessibleState}">
+          <span class="level-card-top">
+            <span class="level-card-number">LEVEL ${levelNumber}</span>
+            <span class="level-card-status">${stateLabel}</span>
+          </span>
+          <span class="level-card-icon level-icon-${levelNumber}" aria-hidden="true">${level.icon}</span>
+          <span class="level-card-name">${level.name}</span>
+          <span class="level-card-difficulty">${level.difficulty.toUpperCase()} · ${level.vessels.length} FIRINGS</span>
+          <span class="level-card-description">${level.description}</span>
+          <span class="level-card-action">${isLocked ? "Complete the previous level" : isCompleted ? "Play again" : "Begin level"} <span aria-hidden="true">${isLocked ? "⌑" : "→"}</span></span>
+        </button>`;
+    }).join("");
+    const persistenceNote = progressStorageAvailable
+      ? "Level progress is saved in this browser."
+      : "Browser storage is unavailable; unlocks last only for this visit.";
     dialogContent.innerHTML = `
-      <p class="dialog-copy">Every vessel asks for a steady hand, the right glaze, and a patient eye on the heat.</p>
-      <article class="survey-card">
-        <div class="survey-card-top">
-          <div>
-            <h3>The West Chamber</h3>
-            <p>Three vessels · Celadon, iron ash &amp; cobalt</p>
-          </div>
-          <span class="survey-number">№ 01</span>
-        </div>
-        <button class="survey-start" id="begin-survey" type="button">Begin survey <span aria-hidden="true">→</span></button>
-      </article>`;
+      <p class="dialog-copy">Complete a chamber to unlock the next. Your kiln skills will be tested a little more with every firing.</p>
+      <div class="level-grid">${levelCards}</div>
+      <div class="level-selection-footer">
+        <p class="level-storage-note">${persistenceNote}</p>
+        <button class="dialog-action dialog-action-secondary" id="level-back" type="button"><span aria-hidden="true">←</span> Back</button>
+      </div>`;
   } else if (kind === "instructions") {
     dialogEyebrow.textContent = "A MOMENT BEFORE THE FIRE";
     dialogTitle.textContent = "How to play";
@@ -130,7 +243,10 @@ function showMenuDialog(kind) {
   menuDialog.showModal();
 }
 
-function startSurvey() {
+function startSurvey(levelIndex = 0) {
+  state.selectedLevel = levelIndex;
+  vessels = LEVELS[levelIndex].vessels;
+  gameTitle.innerHTML = `Level ${levelIndex + 1} <span>· ${LEVELS[levelIndex].name}</span>`;
   restartGame();
   mainMenu.hidden = true;
   gameScreen.hidden = false;
@@ -301,6 +417,7 @@ function updateHud() {
   heatBand.style.left = vessel ? `${((vessel.minHeat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "100%";
   heatBand.style.width = vessel ? `${((vessel.maxHeat - vessel.minHeat) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "0";
   fireButton.disabled = state.finished;
+  nextLevelButton.hidden = !state.finished || state.selectedLevel >= LEVELS.length - 1;
 }
 
 function fireVessel() {
@@ -319,7 +436,16 @@ function fireVessel() {
     state.completed += 1;
     if (state.completed === vessels.length) {
       state.finished = true;
-      setMessage(`Survey complete — all ${vessels.length} vessels fired true.`);
+      const completedLevel = state.selectedLevel + 1;
+      if (!completedLevels.includes(completedLevel)) completedLevels.push(completedLevel);
+      if (completedLevel < LEVELS.length) {
+        unlockedLevel = Math.max(unlockedLevel, completedLevel + 1);
+        saveLevelProgress();
+        setMessage(`Level ${completedLevel} complete — ${LEVELS[completedLevel].name} unlocked.`);
+      } else {
+        saveLevelProgress();
+        setMessage("The Celadon Crown is yours — every chamber is complete.");
+      }
     } else {
       const next = activeVessel();
       setMessage(`Clean firing. Next vessel: ${next.glaze} glaze at ${next.minHeat}–${next.maxHeat}°.`);
@@ -336,10 +462,11 @@ function fireVessel() {
 }
 
 function restartGame() {
-  state.angle = 27;
-  state.heat = 58;
+  const firstVessel = vessels[0];
+  state.angle = firstVessel.angle;
+  state.heat = (firstVessel.minHeat + firstVessel.maxHeat) / 2;
   state.heatMode = "hold";
-  state.glaze = "celadon";
+  state.glaze = firstVessel.glaze;
   state.completed = 0;
   state.attempts = 0;
   state.finished = false;
@@ -420,7 +547,7 @@ function drawBackground() {
 
   ctx.fillStyle = "rgba(239, 218, 183, 0.48)";
   ctx.font = "10px monospace";
-  ctx.fillText("KILN 01  /  WEST CHAMBER", 24, 29);
+  ctx.fillText(`KILN 0${state.selectedLevel + 1}  /  ${LEVELS[state.selectedLevel].room}`, 24, 29);
   ctx.fillStyle = "rgba(239, 218, 183, 0.3)";
   ctx.fillText("CONE 6  ·  REDUCTION", WIDTH - 182, 29);
 }
@@ -660,11 +787,16 @@ dialogContent.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
   playUiSound(520, 0.1);
-  if (button.id === "begin-survey" || button.id === "instructions-play") {
+  if (button.hasAttribute("data-level-index")) {
+    const levelIndex = Number(button.dataset.levelIndex);
+    if (levelIndex + 1 > unlockedLevel) return;
     menuDialog.close();
-    startSurvey();
-  } else if (button.id === "stay-here") {
+    startSurvey(levelIndex);
+  } else if (button.id === "level-back" || button.id === "stay-here") {
     menuDialog.close();
+  } else if (button.id === "instructions-play") {
+    menuDialog.close();
+    startSurvey(0);
   } else if (button.id === "close-tab") {
     window.close();
     const notice = document.getElementById("exit-notice");
@@ -676,6 +808,11 @@ document.getElementById("home-button").addEventListener("click", () => {
   gameScreen.hidden = true;
   mainMenu.hidden = false;
   window.scrollTo(0, 0);
+});
+nextLevelButton.addEventListener("click", () => {
+  if (!state.finished || state.selectedLevel >= LEVELS.length - 1) return;
+  playUiSound(620, 0.12);
+  startSurvey(state.selectedLevel + 1);
 });
 
 angleSlider.addEventListener("input", () => setAngle(angleSlider.value));
@@ -707,5 +844,6 @@ document.addEventListener("keydown", (event) => {
   if (event.key.toLowerCase() === "r") restartGame();
 });
 
+loadLevelProgress();
 updateHud();
 window.requestAnimationFrame(gameLoop);

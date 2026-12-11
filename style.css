@@ -813,6 +813,12 @@ button:focus-visible {
   box-shadow: 0 24px 100px rgba(0, 0, 0, 0.65);
 }
 
+.menu-dialog.is-level-picker {
+  width: min(940px, calc(100% - 32px));
+  max-height: 86vh;
+  padding: clamp(24px, 3.4vw, 40px);
+}
+
 .menu-dialog::backdrop {
   background: rgba(9, 8, 7, 0.76);
   backdrop-filter: blur(5px);
@@ -857,38 +863,6 @@ button:focus-visible {
   line-height: 1.7;
 }
 
-.survey-card {
-  padding: 17px;
-  border: 1px solid rgba(231, 182, 110, 0.34);
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.survey-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.survey-card h3 {
-  margin: 0;
-  font: 500 16px "Playfair Display", Georgia, serif;
-}
-
-.survey-card p {
-  margin: 7px 0 15px;
-  color: #a9a092;
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.survey-number {
-  color: #d3a76a;
-  font: 10px "DM Mono", monospace;
-}
-
-.survey-start,
 .dialog-action {
   min-height: 40px;
   padding: 0 15px;
@@ -902,10 +876,173 @@ button:focus-visible {
   transition: filter 160ms ease, transform 160ms ease;
 }
 
-.survey-start:hover,
 .dialog-action:hover {
   filter: brightness(1.13);
   transform: translateY(-1px);
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.level-card {
+  min-width: 0;
+  min-height: 231px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 15px;
+  border: 1px solid rgba(231, 182, 110, 0.31);
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 92% 18%, rgba(201, 111, 54, 0.14), transparent 46%),
+    linear-gradient(150deg, rgba(53, 43, 34, 0.83), rgba(33, 29, 25, 0.94));
+  color: #eee5d7;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 170ms ease, border-color 170ms ease, background 170ms ease, box-shadow 170ms ease, opacity 170ms ease;
+}
+
+.level-card:not(:disabled):hover {
+  transform: translateY(-3px);
+  border-color: rgba(242, 192, 119, 0.88);
+  background:
+    radial-gradient(ellipse at 92% 18%, rgba(224, 128, 57, 0.22), transparent 48%),
+    linear-gradient(150deg, #403326, #27221d);
+  box-shadow: 0 9px 24px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(237, 191, 122, 0.08);
+}
+
+.level-card:active:not(:disabled) {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.level-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.level-card-number,
+.level-card-status,
+.level-card-difficulty {
+  font-family: "DM Mono", monospace;
+  letter-spacing: 0.1em;
+}
+
+.level-card-number {
+  color: #dcb578;
+  font-size: 9px;
+}
+
+.level-card-status {
+  color: #a8c19a;
+  font-size: 7px;
+}
+
+.level-card-icon {
+  width: 45px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  margin: 15px 0 12px;
+  border: 1px solid rgba(224, 172, 103, 0.35);
+  border-radius: 50%;
+  background: rgba(220, 147, 75, 0.08);
+  color: #e7b66e;
+  font-size: 24px;
+  line-height: 1;
+  text-shadow: 0 0 15px currentColor;
+}
+
+.level-icon-2 { color: #f08a4d; }
+.level-icon-3 { color: #9cafd1; }
+.level-icon-4 { color: #c19d7f; }
+.level-icon-5 { color: #a9c394; }
+
+.level-card-name {
+  display: block;
+  color: #f0e8db;
+  font: 500 18px/1.15 "Playfair Display", Georgia, serif;
+}
+
+.level-card-difficulty {
+  margin-top: 7px;
+  color: #a59b8c;
+  font-size: 7px;
+}
+
+.level-card-description {
+  margin-top: 10px;
+  color: #bdb5a8;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.level-card-action {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 13px;
+  color: #e7b66e;
+  font: 9px "DM Mono", monospace;
+}
+
+.level-card-action span {
+  font-size: 12px;
+}
+
+.level-card.is-locked {
+  border-color: rgba(196, 184, 164, 0.14);
+  background: linear-gradient(150deg, rgba(38, 35, 31, 0.76), rgba(28, 26, 24, 0.94));
+  color: #9b9489;
+  cursor: not-allowed;
+  filter: saturate(0.42);
+}
+
+.level-card.is-locked .level-card-status {
+  color: #a39b8e;
+}
+
+.level-card.is-locked .level-card-action {
+  color: #938a7e;
+}
+
+.level-card.is-completed {
+  border-color: rgba(145, 170, 136, 0.45);
+}
+
+.level-card.is-completed .level-card-status {
+  color: #a8c19a;
+}
+
+.level-selection-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.level-storage-note {
+  margin: 0;
+  color: #91897e;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.level-selection-footer .dialog-action {
+  flex: 0 0 auto;
+}
+
+.next-level-button {
+  margin-top: 9px;
+  background: linear-gradient(105deg, #917a4e, #bb955d);
 }
 
 .instruction-list {
@@ -1023,6 +1160,10 @@ button:focus-visible {
     display: none;
   }
 
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .game-shell {
     width: min(540px, calc(100% - 28px));
   }
@@ -1105,6 +1246,10 @@ button:focus-visible {
     padding: 30px 22px 24px;
   }
 
+  .menu-dialog.is-level-picker {
+    padding: 26px 18px 20px;
+  }
+
   .wordmark {
     gap: 7px;
     font-size: 11px;
@@ -1134,6 +1279,16 @@ button:focus-visible {
   .keyboard-hint {
     padding: 4px 17px 13px;
     font-size: 7px;
+  }
+}
+
+@media (max-width: 520px) {
+  .level-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .level-card {
+    min-height: 200px;
   }
 }
 
