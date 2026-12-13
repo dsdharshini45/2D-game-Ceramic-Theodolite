@@ -499,23 +499,34 @@ h1 span {
   background: linear-gradient(135deg, rgba(174, 116, 62, 0.09), transparent 70%);
 }
 
-.bridge-objective {
+.bridge-objective,
+.vault-objective {
   padding: 15px 17px 16px;
   border-bottom: 1px solid var(--line);
   background: linear-gradient(135deg, rgba(180, 77, 42, 0.12), transparent 72%);
 }
 
+.vault-objective {
+  background: linear-gradient(135deg, rgba(75, 120, 173, 0.16), transparent 72%);
+}
+
 .bridge-objective .section-heading,
+.vault-objective .section-heading,
 .scout-controls .section-heading {
   min-height: 16px;
   margin-bottom: 9px;
 }
 
 .bridge-objective .section-heading h2,
+.vault-objective .section-heading h2,
 .scout-controls .section-heading h2 {
   color: #d7935d;
   font-size: 8px;
   letter-spacing: 0.11em;
+}
+
+.vault-objective .section-heading h2 {
+  color: #8fb9df;
 }
 
 .bridge-target-list {
@@ -1715,11 +1726,12 @@ button:focus-visible {
     border-right: 0;
   }
 
-    .bridge-objective,
-    .scout-controls {
-      grid-column: 1 / -1;
-      border-right: 0;
-    }
+  .bridge-objective,
+  .vault-objective,
+  .scout-controls {
+    grid-column: 1 / -1;
+    border-right: 0;
+  }
 
   .control-section:nth-of-type(3) {
     border-right: 0;

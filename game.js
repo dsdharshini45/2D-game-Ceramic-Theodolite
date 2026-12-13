@@ -29,6 +29,8 @@ const retryLevelButton = document.getElementById("retry-level-button");
 const resultNextButton = document.getElementById("result-next-button");
 const bridgeObjective = document.getElementById("bridge-objective");
 const bridgeInstructions = document.getElementById("bridge-instructions");
+const vaultObjective = document.getElementById("vault-objective");
+const vaultInstructions = document.getElementById("vault-instructions");
 const alignmentFeedback = document.getElementById("alignment-feedback");
 const alignmentFeedbackText = document.getElementById("alignment-feedback-text");
 const scoutControls = document.getElementById("scout-controls");
@@ -97,6 +99,27 @@ const CRACKED_ANCHORS = [
   { id: "D", angle: 70.4, x: 680, y: 365, platform: 2, side: "left" }
 ];
 const CRACKED_ANCHOR_RADIUS = 5.5;
+const VAULT_PLATFORMS = [
+  { x: 120, y: 372, width: 130, height: 34 },
+  { x: 340, y: 336, width: 95, height: 34 },
+  { x: 530, y: 374, width: 90, height: 34 },
+  { x: 735, y: 330, width: 130, height: 34 }
+];
+const VAULT_CHASMS = [
+  { x: 250, width: 90, top: 372 },
+  { x: 435, width: 95, top: 336 },
+  { x: 620, width: 115, top: 374 }
+];
+const VAULT_ANCHORS = [
+  { id: "A", angle: 15.6, x: 250, y: 372, platform: 0, side: "right" },
+  { id: "B", angle: 27.1, x: 340, y: 336, platform: 1, side: "left" },
+  { id: "C", angle: 39.2, x: 435, y: 336, platform: 1, side: "right" },
+  { id: "D", angle: 51.3, x: 530, y: 374, platform: 2, side: "left" },
+  { id: "E", angle: 62.8, x: 620, y: 374, platform: 2, side: "right" },
+  { id: "F", angle: 77.4, x: 735, y: 330, platform: 3, side: "left" }
+];
+const VAULT_ANCHOR_RADIUS = 3.5;
+const LEVEL_THREE_MAX_SCORE = 1050;
 const AIM_EASING_SPEED = 14;
 const SCOUT_RADIUS = 8;
 const SCOUT_STEP = 16;
@@ -138,7 +161,17 @@ const LEVELS = [
     vessels: []
   },
   {
-    name: "Cobalt Vault",
+    name: "Cobalt Crossing",
+    icon: "◈",
+    difficulty: "Focused",
+    description: "Lock six laser targets in order to span three chasms through a fogbound cobalt vault.",
+    room: "COBALT VAULT",
+    objectiveCount: 6,
+    objectiveLabel: "TARGETS",
+    vessels: []
+  },
+  {
+    name: "Cobalt Firing Room",
     icon: "◈",
     difficulty: "Focused",
     description: "Read the cool blue glazes against a shifting, high-heat kiln.",
@@ -174,7 +207,8 @@ const LEVELS = [
     ]
   }
 ];
-const LEVEL_PROGRESS_KEY = "ceramic-theodolite-level-progress-v1";
+const LEVEL_PROGRESS_KEY = "ceramic-theodolite-level-progress-v2";
+const PREVIOUS_LEVEL_PROGRESS_KEY = "ceramic-theodolite-level-progress-v1";
 
 let vessels = LEVELS[0].vessels;
 let unlockedLevel = 1;
@@ -193,6 +227,7 @@ const state = {
   score: 0,
   timeBonus: 0,
   bridgeSpans: [],
+  vaultSpans: [],
   scoutX: SCOUT_START_X,
   scoutY: CRACKED_PLATFORMS[0].y,
   crackElapsed: 0,
@@ -208,16 +243,18 @@ const state = {
 
 function loadLevelProgress() {
   try {
-    const savedProgress = window.localStorage.getItem(LEVEL_PROGRESS_KEY);
+    let savedProgress = window.localStorage.getItem(LEVEL_PROGRESS_KEY);
+    const shouldMigrate = savedProgress === null;
+    if (shouldMigrate) savedProgress = window.localStorage.getItem(PREVIOUS_LEVEL_PROGRESS_KEY);
     if (!savedProgress) return;
     const savedLevels = new Set(savedProgress
       .split(",")
       .map(Number)
-      .filter((level) => Number.isInteger(level) && level >= 1 && level <= LEVELS.length));
-    for (let level = 1; level <= LEVELS.length && savedLevels.has(level); level += 1) {
-      completedLevels.push(level);
-    }
-    unlockedLevel = Math.min(LEVELS.length, completedLevels.length + 1);
+      .filter((level) => Number.isInteger(level) && level >= 1 && level <= (shouldMigrate ? LEVELS.length - 1 : LEVELS.length))
+      .map((level) => shouldMigrate && level >= 3 ? level + 1 : level));
+    completedLevels = Array.from(savedLevels).sort((a, b) => a - b);
+    unlockedLevel = Math.min(LEVELS.length, Math.max(1, ...completedLevels) + 1);
+    if (shouldMigrate) window.localStorage.setItem(LEVEL_PROGRESS_KEY, completedLevels.join(","));
   } catch (error) {
     progressStorageAvailable = false;
     console.warn("Level progress could not be loaded from browser storage.", error);
@@ -235,6 +272,10 @@ function saveLevelProgress() {
 
 function activeVessel() {
   return vessels[state.completed] || null;
+}
+
+function isLaserRouteLevel() {
+  return state.selectedLevel === 1 || state.selectedLevel === 2;
 }
 
 function setMessage(message) {
