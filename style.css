@@ -689,6 +689,12 @@ h1 span {
   color: #c4dfa9;
 }
 
+.target-checklist li.is-blocked {
+  border-color: rgba(224, 104, 82, 0.58);
+  background: rgba(224, 104, 82, 0.08);
+  color: #efac99;
+}
+
 .node-index {
   width: 20px;
   height: 20px;
@@ -725,6 +731,10 @@ h1 span {
 
 .target-checklist .is-aligned strong {
   color: #a8d58e;
+}
+
+.target-checklist .is-blocked strong {
+  color: #f08d78;
 }
 
 .section-heading {

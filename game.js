@@ -64,11 +64,17 @@ const HEAT_MAX = 100;
 const AIM_TOLERANCE = 4;
 const BEGINNER_AIM_TOLERANCE = 6;
 const BEGINNER_START_ANGLE = 28;
-const BEGINNER_MAX_SCORE = 450;
+const BEGINNER_MAX_SCORE = 600;
 const BEGINNER_TARGETS = [
-  { angle: 35, label: "A" },
-  { angle: 55, label: "B" },
-  { angle: 75, label: "C" }
+  { angle: 22, y: 338, label: "A" },
+  { angle: 43, y: 248, label: "B" },
+  { angle: 62, y: 326, label: "C" },
+  { angle: 78, y: 218, label: "D" }
+];
+const BEGINNER_OBSTACLES = [
+  { x: 314, y: 286, width: 58, height: 54, label: "ARCH" },
+  { x: 496, y: 410, width: 92, height: 42, label: "SCREEN" },
+  { x: 674, y: 420, width: 64, height: 40, label: "SILOS" }
 ];
 const THERMAL_WARNING_TIME = 36;
 const THERMAL_CRITICAL_TIME = 60;
@@ -379,7 +385,7 @@ function showMenuDialog(kind) {
     dialogContent.innerHTML = `
       <p class="dialog-copy">Follow each chamber's objective. Your controls and success conditions change with the field note.</p>
       <ol class="instruction-list">
-        <li><span>01</span><span><strong>Beginner's Kiln.</strong> Connect the three glowing nodes in A → B → C order within the displayed tolerance, then press Lock target or Space.</span></li>
+        <li><span>01</span><span><strong>Beginner's Kiln.</strong> Plan and connect four elevated nodes in A → B → C → D order. Masonry obstacles can block the laser, so find a clear sight line before locking.</span></li>
         <li><span>02</span><span><strong>Cracked Chamber.</strong> Aim at A → B, then C → D. Wait for the green ALIGNED signal before locking each node to build the viaducts.</span></li>
         <li><span>03</span><span><strong>Cobalt Crossing.</strong> Lock A → B, C → D, and E → F to span three chasms, then guide the scout to the exit before the vault collapses. Precise anchors, completed spans, and a fast escape earn up to 1,050 points.</span></li>
         <li><span>04</span><span><strong>Fire the later vessels.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
@@ -614,7 +620,11 @@ function updateAlignmentFeedback() {
       message = "ALL TARGETS CONNECTED · GREAT AIM";
     } else if (target) {
       const error = Math.abs(state.angle - target.angle);
-      if (error <= BEGINNER_AIM_TOLERANCE) {
+      const blocked = isBeginnerLaserBlocked(target);
+      if (blocked) {
+        status = "is-off";
+        message = `LASER BLOCKED · CLEAR OBSTACLE FOR ${target.label}`;
+      } else if (error <= BEGINNER_AIM_TOLERANCE) {
         status = "is-aligned";
         message = `ALIGNED TO ${target.label} · READY TO LOCK`;
       } else if (error <= BEGINNER_AIM_TOLERANCE * 2) {
@@ -764,15 +774,17 @@ function updateHud() {
     const connected = index < state.completed;
     const active = index === state.completed && !state.finished;
     const error = Math.abs(state.angle - BEGINNER_TARGETS[index].angle);
-    const aligned = active && error <= BEGINNER_AIM_TOLERANCE;
-    const near = active && !aligned && error <= BEGINNER_AIM_TOLERANCE * 2;
+    const blocked = active && isBeginnerLaserBlocked(BEGINNER_TARGETS[index]);
+    const aligned = active && !blocked && error <= BEGINNER_AIM_TOLERANCE;
+    const near = active && !blocked && !aligned && error <= BEGINNER_AIM_TOLERANCE * 2;
     node.classList.toggle("is-connected", connected);
     node.classList.toggle("is-current", active);
     node.classList.toggle("is-aligned", aligned);
     node.classList.toggle("is-near", near);
+    node.classList.toggle("is-blocked", blocked);
     node.querySelector("strong").textContent = connected
       ? "CONNECTED"
-      : aligned ? "ALIGNED" : near ? "NEAR" : active ? "AIM HERE" : "WAITING";
+      : blocked ? "BLOCKED" : aligned ? "ALIGNED" : near ? "NEAR" : active ? "AIM HERE" : "WAITING";
   }
   if (isThermalLevel) {
     for (let index = 0; index < route.anchors.length; index += 1) {
@@ -865,6 +877,12 @@ function lockBeginnerTarget() {
 
   state.attempts += 1;
   const angleDifference = Math.abs(state.angle - target.angle);
+  if (isBeginnerLaserBlocked(target)) {
+    playUiSound(150, 0.18);
+    setMessage(`Obstacle collision on route to ${target.label}. Shift the aim to a clear sight line, then lock again.`);
+    updateHud();
+    return;
+  }
   if (angleDifference > BEGINNER_AIM_TOLERANCE) {
     playUiSound(170, 0.16);
     setMessage(`Move the scope closer to target ${target.label}. Aim within ${BEGINNER_AIM_TOLERANCE}° and lock again.`);
@@ -1147,7 +1165,7 @@ function restartGame() {
   setGlaze(state.glaze);
   setHeatMode("hold");
   setMessage(isBeginnerLevel
-    ? `Tutorial 1/2: move the aiming scope with the slider or ← →, line it up within ${BEGINNER_AIM_TOLERANCE}° of target A, and press Lock target or Space.`
+    ? `Alignment puzzle: connect A → B → C → D with clear laser paths. Aim within ${BEGINNER_AIM_TOLERANCE}° and avoid every masonry obstacle.`
     : isRouteLevel
       ? isVaultLevel()
         ? "Cobalt Crossing: lock A → B, C → D, and E → F, then guide the scout to the exit before the vault collapses. Fine aim earns more points."
@@ -1302,6 +1320,15 @@ function targetX(angle) {
   return 245 + ((angle - ANGLE_MIN) / (ANGLE_MAX - ANGLE_MIN)) * 510;
 }
 
+function isBeginnerLaserBlocked(target = null) {
+  if (!target) return false;
+  const origin = { x: 128, y: 442 };
+  const destination = { x: targetX(state.angle), y: target.y };
+  return BEGINNER_OBSTACLES.some((obstacle) =>
+    segmentIntersectsRect(origin, destination, obstacle)
+  );
+}
+
 function drawShelf() {
   const ctx = context;
   const shelf = ctx.createLinearGradient(0, 399, 0, 425);
@@ -1407,7 +1434,7 @@ function drawVessel(vessel, index, elapsed) {
 function drawBeginnerTarget(target, index) {
   const ctx = context;
   const x = targetX(target.angle);
-  const y = 308;
+  const y = target.y;
   const connected = index < state.completed;
   const active = index === state.completed && !state.finished;
   const error = Math.abs(state.angle - target.angle);
@@ -1463,6 +1490,35 @@ function drawBeginnerFrame() {
   drawKilnFog();
   drawShelf();
 
+  BEGINNER_OBSTACLES.forEach((obstacle, index) => {
+    ctx.save();
+    const brick = ctx.createLinearGradient(obstacle.x, obstacle.y, obstacle.x, obstacle.y + obstacle.height);
+    brick.addColorStop(0, "#8b6848");
+    brick.addColorStop(1, "#49382e");
+    ctx.fillStyle = brick;
+    ctx.strokeStyle = "rgba(238, 190, 130, 0.48)";
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = "rgba(224, 174, 108, 0.18)";
+    ctx.shadowBlur = 8;
+    ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+    ctx.strokeRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(52, 38, 30, 0.58)";
+    ctx.beginPath();
+    ctx.moveTo(obstacle.x, obstacle.y + obstacle.height * 0.5);
+    ctx.lineTo(obstacle.x + obstacle.width, obstacle.y + obstacle.height * 0.5);
+    ctx.moveTo(obstacle.x + obstacle.width * 0.32, obstacle.y);
+    ctx.lineTo(obstacle.x + obstacle.width * 0.32, obstacle.y + obstacle.height);
+    ctx.moveTo(obstacle.x + obstacle.width * 0.68, obstacle.y);
+    ctx.lineTo(obstacle.x + obstacle.width * 0.68, obstacle.y + obstacle.height);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 218, 167, 0.62)";
+    ctx.font = "7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(obstacle.label, obstacle.x + obstacle.width / 2, obstacle.y - 8);
+    ctx.restore();
+  });
+
   for (let index = 0; index < BEGINNER_TARGETS.length - 1; index += 1) {
     const from = BEGINNER_TARGETS[index];
     const to = BEGINNER_TARGETS[index + 1];
@@ -1471,8 +1527,8 @@ function drawBeginnerFrame() {
     const pulse = 0.78 + Math.sin(state.elapsed * 5 + index) * 0.18;
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(targetX(from.angle), 308);
-    ctx.lineTo(targetX(to.angle), 308);
+    ctx.moveTo(targetX(from.angle), from.y);
+    ctx.lineTo(targetX(to.angle), to.y);
     if (connected) {
       ctx.strokeStyle = `rgba(176, 218, 145, ${0.72 + pulse * 0.2})`;
       ctx.shadowColor = "#b9f08f";
@@ -1493,7 +1549,8 @@ function drawBeginnerFrame() {
   }
 
   BEGINNER_TARGETS.forEach(drawBeginnerTarget);
-  drawTheodolite(308, true);
+  const activeBeginnerTarget = BEGINNER_TARGETS[state.completed];
+  drawTheodolite(activeBeginnerTarget ? activeBeginnerTarget.y : 308, true);
 }
 
 function drawTheodolite(aimY = 314, isLaser = false) {
@@ -1506,10 +1563,11 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   const bridgeNear = bridgeAlignment && bridgeAlignment.horizontalError <= 24;
   const beginnerTarget = state.selectedLevel === 0 && isLaser ? BEGINNER_TARGETS[state.completed] : null;
   const beginnerError = beginnerTarget ? Math.abs(state.angle - beginnerTarget.angle) : Infinity;
-  const beginnerAligned = Boolean(beginnerTarget && beginnerError <= BEGINNER_AIM_TOLERANCE);
+  const beginnerBlocked = Boolean(beginnerTarget && isBeginnerLaserBlocked(beginnerTarget));
+  const beginnerAligned = Boolean(beginnerTarget && !beginnerBlocked && beginnerError <= BEGINNER_AIM_TOLERANCE);
   const beginnerNear = Boolean(beginnerTarget && !beginnerAligned && beginnerError <= BEGINNER_AIM_TOLERANCE * 2);
   const scopeAligned = bridgeAlignment ? bridgeAligned : beginnerAligned;
-  const scopeNear = bridgeAlignment ? bridgeNear : beginnerNear;
+  const scopeNear = bridgeAlignment ? bridgeNear : beginnerNear && !beginnerBlocked;
   const pulse = 0.82 + Math.sin(state.elapsed * 8) * 0.18;
   const beam = ctx.createLinearGradient(originX, originY - 38, aimX, aimY);
   if (bridgeAlignment) {
@@ -1522,11 +1580,13 @@ function drawTheodolite(aimY = 314, isLaser = false) {
     beam.addColorStop(0.65, tone[1]);
     beam.addColorStop(1, tone[2]);
   } else if (beginnerTarget) {
-    const tone = beginnerAligned
-      ? ["rgba(185, 241, 150, 0.12)", "rgba(190, 245, 153, 0.82)", "rgba(231, 255, 205, 0.98)"]
-      : beginnerNear
-        ? ["rgba(255, 174, 84, 0.12)", "rgba(255, 177, 82, 0.78)", "rgba(255, 224, 159, 0.98)"]
-        : ["rgba(251, 102, 67, 0.1)", "rgba(255, 116, 72, 0.7)", "rgba(255, 194, 139, 0.96)"];
+    const tone = beginnerBlocked
+      ? ["rgba(102, 57, 63, 0.12)", "rgba(220, 74, 63, 0.78)", "rgba(255, 130, 103, 0.98)"]
+      : beginnerAligned
+        ? ["rgba(185, 241, 150, 0.12)", "rgba(190, 245, 153, 0.82)", "rgba(231, 255, 205, 0.98)"]
+        : beginnerNear
+          ? ["rgba(255, 174, 84, 0.12)", "rgba(255, 177, 82, 0.78)", "rgba(255, 224, 159, 0.98)"]
+          : ["rgba(251, 102, 67, 0.1)", "rgba(255, 116, 72, 0.7)", "rgba(255, 194, 139, 0.96)"];
     beam.addColorStop(0, tone[0]);
     beam.addColorStop(0.65, tone[1]);
     beam.addColorStop(1, tone[2]);
@@ -1539,7 +1599,7 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.strokeStyle = beam;
   ctx.lineWidth = isLaser ? 2.5 : 1.5;
   if (isLaser) {
-    ctx.shadowColor = scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
+    ctx.shadowColor = beginnerBlocked ? "#ff7652" : scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
     ctx.shadowBlur = bridgeAlignment || beginnerTarget ? (scopeAligned ? 22 : scopeNear ? 17 : 12) * pulse : 12;
   } else {
     ctx.setLineDash([6, 6]);
