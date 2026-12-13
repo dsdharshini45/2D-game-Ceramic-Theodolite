@@ -32,6 +32,8 @@ JavaScript dependencies.
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
 Level 2 also has touch-friendly scout movement buttons.
 Its aiming buttons fine-tune by 0.1°; the scope eases toward the selected angle.
+The scope eases smoothly in every chamber; its readout shows the current bearing,
+and live indicators show when the active target is near or within its firing tolerance.
 
 ## Level mechanics
 

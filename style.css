@@ -648,6 +648,17 @@ h1 span {
   color: #b9cca9;
 }
 
+.target-checklist li.is-near {
+  border-color: rgba(240, 192, 111, 0.4);
+  color: #f0d7a7;
+}
+
+.target-checklist li.is-aligned {
+  border-color: rgba(168, 213, 142, 0.55);
+  background: rgba(145, 170, 136, 0.1);
+  color: #c4dfa9;
+}
+
 .node-index {
   width: 20px;
   height: 20px;
@@ -676,6 +687,14 @@ h1 span {
 
 .target-checklist .is-connected strong {
   color: #a8c991;
+}
+
+.target-checklist .is-near strong {
+  color: #f0c06f;
+}
+
+.target-checklist .is-aligned strong {
+  color: #a8d58e;
 }
 
 .section-heading {

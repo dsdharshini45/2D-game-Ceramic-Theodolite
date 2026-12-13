@@ -120,7 +120,7 @@ const VAULT_ANCHORS = [
 ];
 const VAULT_ANCHOR_RADIUS = 3.5;
 const LEVEL_THREE_MAX_SCORE = 1050;
-const AIM_EASING_SPEED = 14;
+const AIM_EASING_SPEED = 10;
 const SCOUT_RADIUS = 8;
 const SCOUT_STEP = 16;
 const SCOUT_START_X = 160;
@@ -377,11 +377,11 @@ function startSurvey(levelIndex = 0) {
   gameScreen.classList.toggle("is-cracked-level", isCrackedLevel);
   beginnerObjective.hidden = !isBeginnerLevel;
   bridgeObjective.hidden = !isCrackedLevel;
-  alignmentFeedback.hidden = !isCrackedLevel;
+  alignmentFeedback.hidden = false;
   scoutControls.hidden = !isCrackedLevel;
   scoreReadout.hidden = !isBeginnerLevel && !isCrackedLevel;
   thermalPanel.hidden = !isCrackedLevel;
-  angleSlider.step = isCrackedLevel ? "0.1" : "1";
+  angleSlider.step = "0.1";
   glazeSection.hidden = isBeginnerLevel || isCrackedLevel;
   heatSection.hidden = isBeginnerLevel || isCrackedLevel;
   document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : isCrackedLevel ? "Anchor aim" : "Alignment";
@@ -541,24 +541,15 @@ function setAngle(value) {
   const requestedAngle = Number(value);
   if (!Number.isFinite(requestedAngle)) return;
   const angle = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, requestedAngle));
-  if (state.selectedLevel === 1) {
-    state.aimTargetAngle = angle;
-    angleSlider.value = String(angle);
-  } else {
-    state.angle = angle;
-    state.aimTargetAngle = angle;
-    angleSlider.value = String(state.angle);
-  }
-  angleReadout.textContent = state.selectedLevel === 1
-    ? `${state.angle.toFixed(1)}°`
-    : `${state.angle}°`;
+  state.aimTargetAngle = angle;
+  angleSlider.value = String(angle);
+  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
   updateAlignmentFeedback();
 }
 
 function adjustAngle(direction, fine = false) {
-  const currentAngle = state.selectedLevel === 1 ? state.aimTargetAngle : state.angle;
-  const step = state.selectedLevel === 1 ? (fine ? 0.1 : 0.5) : 1;
-  setAngle(currentAngle + direction * step);
+  const step = state.selectedLevel === 1 ? (fine ? 0.1 : 0.5) : (fine ? 0.1 : 1);
+  setAngle(state.aimTargetAngle + direction * step);
 }
 
 function getCrackedAlignment() {
@@ -575,34 +566,68 @@ function getCrackedAlignment() {
 }
 
 function updateAlignmentFeedback() {
-  if (state.selectedLevel !== 1) {
-    alignmentFeedback.hidden = true;
-    return;
-  }
-
   alignmentFeedback.hidden = false;
   let status = "is-off";
   let message;
-  const alignment = getCrackedAlignment();
-  if (state.won) {
-    status = "is-aligned";
-    message = "ROUTE COMPLETE · EXIT REACHED";
-  } else if (state.failed) {
-    message = "THERMAL BREACH · RESTART LEVEL";
-  } else if (!alignment) {
-    status = "is-aligned";
-    message = "ALL ANCHORS LOCKED · WALK TO EXIT";
-  } else if (alignment.aligned) {
-    status = "is-aligned";
-    const action = state.completed % 2 === 0 ? "LOCK ANCHOR" : "BUILD VIADUCT";
-    message = `ALIGNED TO ${alignment.anchor.id} · READY TO ${action}`;
-  } else if (alignment.horizontalError <= 24) {
-    status = "is-near";
-    message = `NEAR ${alignment.anchor.id} · ${alignment.errorDegrees.toFixed(1)}° OFF`;
+  if (state.selectedLevel === 0) {
+    const target = BEGINNER_TARGETS[state.completed];
+    if (state.won) {
+      status = "is-aligned";
+      message = "ALL TARGETS CONNECTED · GREAT AIM";
+    } else if (target) {
+      const error = Math.abs(state.angle - target.angle);
+      if (error <= BEGINNER_AIM_TOLERANCE) {
+        status = "is-aligned";
+        message = `ALIGNED TO ${target.label} · READY TO LOCK`;
+      } else if (error <= BEGINNER_AIM_TOLERANCE * 2) {
+        status = "is-near";
+        message = `NEAR ${target.label} · ${error.toFixed(1)}° OFF`;
+      } else {
+        message = `AIM AT ${target.label} · ${error.toFixed(1)}° OFF`;
+      }
+    } else {
+      status = "is-aligned";
+      message = "ALL TARGETS CONNECTED";
+    }
+  } else if (state.selectedLevel === 1) {
+    const alignment = getCrackedAlignment();
+    if (state.won) {
+      status = "is-aligned";
+      message = "ROUTE COMPLETE · EXIT REACHED";
+    } else if (state.failed) {
+      message = "THERMAL BREACH · RESTART LEVEL";
+    } else if (!alignment) {
+      status = "is-aligned";
+      message = "ALL ANCHORS LOCKED · WALK TO EXIT";
+    } else if (alignment.aligned) {
+      status = "is-aligned";
+      const action = state.completed % 2 === 0 ? "LOCK ANCHOR" : "BUILD VIADUCT";
+      message = `ALIGNED TO ${alignment.anchor.id} · READY TO ${action}`;
+    } else if (alignment.horizontalError <= 24) {
+      status = "is-near";
+      message = `NEAR ${alignment.anchor.id} · ${alignment.errorDegrees.toFixed(1)}° OFF`;
+    } else {
+      message = `AIM AT ${alignment.anchor.id} · ${alignment.errorDegrees.toFixed(1)}° OFF`;
+    }
   } else {
-    message = `AIM AT ${alignment.anchor.id} · ${alignment.errorDegrees.toFixed(1)}° OFF`;
+    const vessel = activeVessel();
+    if (!vessel) {
+      status = "is-aligned";
+      message = "ALL VESSELS FIRED";
+    } else {
+      const error = Math.abs(state.angle - vessel.angle);
+      if (error <= AIM_TOLERANCE) {
+        status = "is-aligned";
+        message = `ALIGNED TO VESSEL ${state.completed + 1} · READY TO FIRE`;
+      } else if (error <= AIM_TOLERANCE * 2) {
+        status = "is-near";
+        message = `NEAR VESSEL ${state.completed + 1} · ${error.toFixed(1)}° OFF`;
+      } else {
+        message = `AIM AT VESSEL ${state.completed + 1} · ${error.toFixed(1)}° OFF`;
+      }
+    }
   }
-
+  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
   alignmentFeedback.classList.remove("is-off", "is-near", "is-aligned");
   alignmentFeedback.classList.add(status);
   alignmentFeedbackText.textContent = message;
@@ -659,7 +684,7 @@ function updateHud() {
   const objectiveCount = isBeginnerLevel
     ? BEGINNER_TARGETS.length
     : isThermalLevel ? CRACKED_ANCHORS.length : vessels.length;
-  angleReadout.textContent = isThermalLevel ? `${state.angle.toFixed(1)}°` : `${state.angle}°`;
+  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
   heatReadout.textContent = `${roundedHeat}°`;
   heatFill.style.width = `${((state.heat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%`;
   heatMeter.setAttribute("aria-valuenow", String(roundedHeat));
@@ -679,7 +704,7 @@ function updateHud() {
   document.querySelector(".fire-icon").textContent = isBeginnerLevel || isThermalLevel ? "⌖" : "✳";
   beginnerObjective.hidden = !isBeginnerLevel;
   bridgeObjective.hidden = !isThermalLevel;
-  alignmentFeedback.hidden = !isThermalLevel;
+  alignmentFeedback.hidden = false;
   scoutControls.hidden = !isThermalLevel || state.won;
   thermalPanel.hidden = !isThermalLevel;
   fireButton.hidden = isThermalLevel && state.completed >= CRACKED_ANCHORS.length;
@@ -689,18 +714,32 @@ function updateHud() {
     const node = document.getElementById(`beginner-node-${index + 1}`);
     const connected = index < state.completed;
     const active = index === state.completed && !state.finished;
+    const error = Math.abs(state.angle - BEGINNER_TARGETS[index].angle);
+    const aligned = active && error <= BEGINNER_AIM_TOLERANCE;
+    const near = active && !aligned && error <= BEGINNER_AIM_TOLERANCE * 2;
     node.classList.toggle("is-connected", connected);
     node.classList.toggle("is-current", active);
-    node.querySelector("strong").textContent = connected ? "CONNECTED" : active ? "AIM HERE" : "WAITING";
+    node.classList.toggle("is-aligned", aligned);
+    node.classList.toggle("is-near", near);
+    node.querySelector("strong").textContent = connected
+      ? "CONNECTED"
+      : aligned ? "ALIGNED" : near ? "NEAR" : active ? "AIM HERE" : "WAITING";
   }
   for (let index = 0; index < CRACKED_ANCHORS.length; index += 1) {
     const anchor = CRACKED_ANCHORS[index];
     const item = document.getElementById(`bridge-anchor-${anchor.id}`);
     const connected = index < state.completed;
     const active = index === state.completed && !state.finished;
+    const alignment = active ? getCrackedAlignment() : null;
+    const aligned = Boolean(alignment && alignment.aligned);
+    const near = Boolean(alignment && !aligned && alignment.horizontalError <= 24);
     item.classList.toggle("is-connected", connected);
     item.classList.toggle("is-current", active);
-    item.querySelector("strong").textContent = connected ? "LOCKED" : active ? "AIM HERE" : "WAITING";
+    item.classList.toggle("is-aligned", aligned);
+    item.classList.toggle("is-near", near);
+    item.querySelector("strong").textContent = connected
+      ? "LOCKED"
+      : aligned ? "ALIGNED" : near ? "NEAR" : active ? "AIM HERE" : "WAITING";
   }
   bridgeInstructions.textContent = state.won
     ? "The kiln scout reached the exit. The Cracked Chamber is complete."
@@ -759,7 +798,8 @@ function lockBeginnerTarget() {
   }
 
   const points = 150 - angleDifference * 10;
-  state.score += points;
+  const awardedPoints = Math.round(points);
+  state.score += awardedPoints;
   state.completed += 1;
   playUiSound(620, 0.18);
 
@@ -769,10 +809,10 @@ function lockBeginnerTarget() {
     if (!completedLevels.includes(1)) completedLevels.push(1);
     unlockedLevel = Math.max(unlockedLevel, 2);
     saveLevelProgress();
-    setMessage(`Both targets connected! ${state.score} points — Level 2, Cracked Chamber, is now unlocked.`);
+    setMessage(`Both targets aligned and connected! ${state.score} points — Level 2, Cracked Chamber, is now unlocked.`);
   } else {
     const nextTarget = BEGINNER_TARGETS[state.completed];
-    setMessage(`Target ${target.label} connected! +${points} points. Now aim for target ${nextTarget.label} at ${nextTarget.angle}°.`);
+    setMessage(`Target ${target.label} aligned and connected! +${awardedPoints} points. Now aim for target ${nextTarget.label} at ${nextTarget.angle}°.`);
   }
   updateHud();
 }
@@ -1276,8 +1316,11 @@ function drawBeginnerTarget(target, index) {
   const y = 308;
   const connected = index < state.completed;
   const active = index === state.completed && !state.finished;
+  const error = Math.abs(state.angle - target.angle);
+  const aligned = active && error <= BEGINNER_AIM_TOLERANCE;
+  const near = active && !aligned && error <= BEGINNER_AIM_TOLERANCE * 2;
   const pulse = 0.74 + Math.sin(state.elapsed * 3.2 + index) * 0.14;
-  const color = connected ? "#a8c991" : "#f1bd72";
+  const color = connected || aligned ? "#a8c991" : near ? "#f0c06f" : "#f1bd72";
 
   ctx.save();
   ctx.shadowColor = color;
@@ -1301,15 +1344,21 @@ function drawBeginnerTarget(target, index) {
   ctx.lineTo(x, y + 9);
   ctx.stroke();
 
-  ctx.fillStyle = connected ? "#e1f0cf" : "#f6d29c";
+  ctx.fillStyle = connected || aligned ? "#e1f0cf" : near ? "#ffe0a2" : "#f6d29c";
   ctx.font = "bold 11px monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(connected ? "✓" : target.label, x, y);
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = connected ? "rgba(211, 235, 186, 0.9)" : "rgba(245, 221, 188, 0.82)";
+  ctx.fillStyle = connected || aligned
+    ? "rgba(211, 235, 186, 0.9)"
+    : near ? "rgba(255, 224, 162, 0.9)" : "rgba(245, 221, 188, 0.82)";
   ctx.font = "9px monospace";
-  ctx.fillText(`TARGET ${target.label}  /  ${target.angle}°`, x, y + 44);
+  ctx.fillText(
+    connected ? `TARGET ${target.label} · CONNECTED` : aligned ? `TARGET ${target.label} · ALIGNED` : near ? `TARGET ${target.label} · NEAR` : `TARGET ${target.label}  /  ${target.angle}°`,
+    x,
+    y + 44
+  );
   ctx.textAlign = "left";
   ctx.restore();
 }
@@ -1352,12 +1401,27 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   const bridgeAlignment = state.selectedLevel === 1 && isLaser ? getCrackedAlignment() : null;
   const bridgeAligned = bridgeAlignment?.aligned || false;
   const bridgeNear = bridgeAlignment && bridgeAlignment.horizontalError <= 24;
+  const beginnerTarget = state.selectedLevel === 0 && isLaser ? BEGINNER_TARGETS[state.completed] : null;
+  const beginnerError = beginnerTarget ? Math.abs(state.angle - beginnerTarget.angle) : Infinity;
+  const beginnerAligned = Boolean(beginnerTarget && beginnerError <= BEGINNER_AIM_TOLERANCE);
+  const beginnerNear = Boolean(beginnerTarget && !beginnerAligned && beginnerError <= BEGINNER_AIM_TOLERANCE * 2);
+  const scopeAligned = bridgeAlignment ? bridgeAligned : beginnerAligned;
+  const scopeNear = bridgeAlignment ? bridgeNear : beginnerNear;
   const pulse = 0.82 + Math.sin(state.elapsed * 8) * 0.18;
   const beam = ctx.createLinearGradient(originX, originY - 38, aimX, aimY);
   if (bridgeAlignment) {
     const tone = bridgeAligned
       ? ["rgba(185, 241, 150, 0.12)", "rgba(190, 245, 153, 0.82)", "rgba(231, 255, 205, 0.98)"]
       : bridgeNear
+        ? ["rgba(255, 174, 84, 0.12)", "rgba(255, 177, 82, 0.78)", "rgba(255, 224, 159, 0.98)"]
+        : ["rgba(251, 102, 67, 0.1)", "rgba(255, 116, 72, 0.7)", "rgba(255, 194, 139, 0.96)"];
+    beam.addColorStop(0, tone[0]);
+    beam.addColorStop(0.65, tone[1]);
+    beam.addColorStop(1, tone[2]);
+  } else if (beginnerTarget) {
+    const tone = beginnerAligned
+      ? ["rgba(185, 241, 150, 0.12)", "rgba(190, 245, 153, 0.82)", "rgba(231, 255, 205, 0.98)"]
+      : beginnerNear
         ? ["rgba(255, 174, 84, 0.12)", "rgba(255, 177, 82, 0.78)", "rgba(255, 224, 159, 0.98)"]
         : ["rgba(251, 102, 67, 0.1)", "rgba(255, 116, 72, 0.7)", "rgba(255, 194, 139, 0.96)"];
     beam.addColorStop(0, tone[0]);
@@ -1372,8 +1436,8 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.strokeStyle = beam;
   ctx.lineWidth = isLaser ? 2.5 : 1.5;
   if (isLaser) {
-    ctx.shadowColor = bridgeAligned ? "#b9f08f" : bridgeNear ? "#ffb35f" : "#ff7652";
-    ctx.shadowBlur = bridgeAlignment ? (bridgeAligned ? 22 : bridgeNear ? 17 : 12) * pulse : 12;
+    ctx.shadowColor = scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
+    ctx.shadowBlur = bridgeAlignment || beginnerTarget ? (scopeAligned ? 22 : scopeNear ? 17 : 12) * pulse : 12;
   } else {
     ctx.setLineDash([6, 6]);
   }
@@ -1384,10 +1448,10 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.restore();
   ctx.setLineDash([]);
 
-  ctx.strokeStyle = bridgeAlignment
-    ? bridgeAligned
+  ctx.strokeStyle = bridgeAlignment || beginnerTarget
+    ? scopeAligned
       ? "rgba(211, 255, 181, 0.95)"
-      : bridgeNear ? "rgba(255, 219, 158, 0.92)" : "rgba(255, 190, 150, 0.82)"
+      : scopeNear ? "rgba(255, 219, 158, 0.92)" : "rgba(255, 190, 150, 0.82)"
     : "rgba(255, 222, 157, 0.78)";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -1908,13 +1972,12 @@ function drawFrame() {
 }
 
 function update(delta) {
-  if (state.selectedLevel === 1 && !state.finished) {
-    const remainingAngle = state.aimTargetAngle - state.angle;
-    state.angle += remainingAngle * (1 - Math.exp(-AIM_EASING_SPEED * delta));
-    if (Math.abs(remainingAngle) < 0.01) state.angle = state.aimTargetAngle;
-    angleReadout.textContent = `${state.angle.toFixed(1)}°`;
-    updateAlignmentFeedback();
-  }
+  const remainingAngle = state.aimTargetAngle - state.angle;
+  const ease = reducedMotionPreference.matches ? 1 : 1 - Math.exp(-AIM_EASING_SPEED * delta);
+  state.angle += remainingAngle * ease;
+  if (Math.abs(remainingAngle) < 0.01) state.angle = state.aimTargetAngle;
+  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
+  updateAlignmentFeedback();
   if (state.heatMode === "fuel") {
     state.heat += 7 * delta;
   } else if (state.heatMode === "vent") {
