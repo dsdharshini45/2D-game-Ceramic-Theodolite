@@ -16,7 +16,8 @@ JavaScript dependencies.
 - **Level selection**: choose an unlocked chamber; completing a level unlocks
   the next one.
 - **Instructions**: review the chamber objectives and controls.
-- **Sound**: toggle synthesized interface and firing sounds.
+- **Sound**: enable or mute the original ambient soundtrack and synthesized
+  interface/gameplay effects. Audio starts only after you press the toggle.
 - **Exit**: try to close the tab; browsers that block this action explain how
   to close it manually.
 
@@ -30,10 +31,11 @@ JavaScript dependencies.
 - **R**: restart the current level
 
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
-Route levels have touch-friendly scout movement buttons. Aiming buttons
-fine-tune by 0.1°; the scope eases toward the selected angle. Its readout shows
-the current bearing, and live indicators show when the active target is near or
-within its firing tolerance.
+On smaller screens the console moves below the kiln and touch targets grow for
+easier play. Route levels have touch-friendly scout movement buttons. Aiming
+buttons fine-tune by 0.1°; the scope eases toward the selected angle. Its readout
+shows the current bearing, and live indicators show when the active target is
+near or within its firing tolerance.
 
 ## Level mechanics
 

@@ -310,6 +310,7 @@ const state = {
   victoryElapsed: 0,
   barrierElapsed: 0,
   hudElapsed: 0,
+  particles: [],
   soundEnabled: false
 };
 
@@ -440,13 +441,135 @@ function setMessage(message) {
   gameMessage.textContent = message;
 }
 
+const BACKGROUND_MUSIC = [
+  { pads: [110, 164.81, 220], melody: [440, 392, 329.63, 392] },
+  { pads: [87.31, 130.81, 174.61], melody: [349.23, 392, 440, 523.25] },
+  { pads: [130.81, 164.81, 196], melody: [392, 329.63, 261.63, 329.63] },
+  { pads: [98, 146.83, 196], melody: [392, 440, 493.88, 440] }
+];
 let audioContext = null;
+let masterGain = null;
+let musicGain = null;
+let musicTimer = null;
+let musicStep = 0;
+const musicSources = new Set();
+
+function ensureAudioGraph() {
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) return false;
+  if (audioContext) return true;
+
+  try {
+    audioContext = new AudioContextConstructor();
+  } catch (error) {
+    console.error("Background audio could not be initialized.", error);
+    return false;
+  }
+  masterGain = audioContext.createGain();
+  masterGain.gain.value = 0.0001;
+  masterGain.connect(audioContext.destination);
+  musicGain = audioContext.createGain();
+  musicGain.gain.value = 1;
+  musicGain.connect(masterGain);
+  return true;
+}
+
+function scheduleMusicTone(frequency, start, duration, volume, waveform, attack) {
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  envelope.gain.setValueAtTime(0.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(volume, start + attack);
+  envelope.gain.setValueAtTime(volume, start + duration * 0.65);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(envelope);
+  envelope.connect(musicGain);
+  oscillator.onended = () => {
+    musicSources.delete(oscillator);
+    oscillator.disconnect();
+    envelope.disconnect();
+  };
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.02);
+  musicSources.add(oscillator);
+}
+
+function scheduleBackgroundMusic() {
+  if (!state.soundEnabled || !audioContext || musicTimer !== null) return;
+  const chord = BACKGROUND_MUSIC[musicStep % BACKGROUND_MUSIC.length];
+  const start = audioContext.currentTime + 0.04;
+  chord.pads.forEach((frequency, index) => {
+    scheduleMusicTone(frequency, start, 4.35, [0.027, 0.012, 0.009][index], index === 1 ? "triangle" : "sine", 0.75);
+  });
+  chord.melody.forEach((frequency, index) => {
+    scheduleMusicTone(frequency, start + 0.35 + index * 0.92, 0.72, 0.008, "sine", 0.025);
+  });
+  musicStep += 1;
+  musicTimer = window.setTimeout(() => {
+    musicTimer = null;
+    scheduleBackgroundMusic();
+  }, 4100);
+}
+
+function stopBackgroundMusic() {
+  if (musicTimer !== null) {
+    window.clearTimeout(musicTimer);
+    musicTimer = null;
+  }
+  musicSources.forEach((oscillator) => oscillator.stop());
+  musicSources.clear();
+}
+
+function syncSoundButton() {
+  soundButton.setAttribute("aria-pressed", String(state.soundEnabled));
+  soundButton.setAttribute(
+    "aria-label",
+    state.soundEnabled ? "Disable background music and sound effects" : "Enable background music and sound effects"
+  );
+  soundLabel.textContent = state.soundEnabled ? "Audio on" : "Audio off";
+  document.getElementById("sound-icon").textContent = state.soundEnabled ? "♫" : "♪";
+}
+
+function setSoundEnabled(enabled) {
+  if (enabled === state.soundEnabled) return;
+  if (!enabled) {
+    state.soundEnabled = false;
+    syncSoundButton();
+    if (audioContext && masterGain) {
+      masterGain.gain.cancelScheduledValues(audioContext.currentTime);
+      masterGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.06);
+      stopBackgroundMusic();
+    }
+    return;
+  }
+  if (!ensureAudioGraph()) {
+    soundLabel.textContent = "Audio unavailable";
+    soundButton.setAttribute("aria-label", "Audio playback is unavailable in this browser");
+    return;
+  }
+
+  state.soundEnabled = true;
+  syncSoundButton();
+  masterGain.gain.cancelScheduledValues(audioContext.currentTime);
+  masterGain.gain.setTargetAtTime(0.48, audioContext.currentTime, 0.1);
+  audioContext.resume().then(() => {
+    if (!state.soundEnabled) return;
+    scheduleBackgroundMusic();
+    playUiSound(620, 0.12);
+  }).catch((error) => {
+    console.warn("Background audio could not be resumed.", error);
+  });
+}
+
 function playUiSound(frequency, duration) {
   if (!state.soundEnabled) return;
-  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextConstructor) return;
-  if (!audioContext) audioContext = new AudioContextConstructor();
-  if (audioContext.state === "suspended") audioContext.resume();
+  if (!ensureAudioGraph()) return;
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch((error) => {
+      console.warn("A sound effect could not be resumed.", error);
+    });
+  }
 
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
@@ -458,9 +581,57 @@ function playUiSound(frequency, duration) {
   gain.gain.exponentialRampToValueAtTime(0.07, start + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   oscillator.connect(gain);
-  gain.connect(audioContext.destination);
+  gain.connect(masterGain);
   oscillator.start(start);
   oscillator.stop(start + duration);
+}
+
+function spawnParticleBurst(x, y, count, color) {
+  if (reducedMotionPreference.matches) return;
+  for (let index = 0; index < count; index += 1) {
+    const angle = (index / count) * Math.PI * 2 + state.elapsed * 0.7;
+    const speed = 28 + (index * 37) % 76;
+    const life = 0.55 + (index % 5) * 0.12;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 16,
+      life,
+      maxLife: life,
+      size: 1.2 + (index % 3) * 0.65,
+      color
+    });
+  }
+  if (state.particles.length > 220) state.particles.splice(0, state.particles.length - 220);
+}
+
+function updateParticleEffects(delta) {
+  for (const particle of state.particles) {
+    particle.x += particle.vx * delta;
+    particle.y += particle.vy * delta;
+    particle.vy += 34 * delta;
+    particle.life -= delta;
+  }
+  state.particles = state.particles.filter((particle) => particle.life > 0);
+}
+
+function drawParticleEffects() {
+  if (!state.particles.length) return;
+  const ctx = context;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  state.particles.forEach((particle) => {
+    const opacity = Math.max(0, particle.life / particle.maxLife);
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = particle.color;
+    ctx.shadowColor = particle.color;
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size * opacity, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
 }
 
 function showMenuDialog(kind) {
@@ -1114,6 +1285,7 @@ function lockBeginnerTarget() {
   const awardedPoints = Math.round(points);
   state.score += awardedPoints;
   state.completed += 1;
+  spawnParticleBurst(targetX(target.angle), target.y, 22, "#c3f19e");
   playUiSound(620, 0.18);
 
   if (state.completed === BEGINNER_TARGETS.length) {
@@ -1226,6 +1398,7 @@ function lockRouteAnchor() {
       return;
     }
     route.spans.push({ from: startAnchor, to: anchor });
+    spawnParticleBurst((startAnchor.x + anchor.x) / 2, (startAnchor.y + anchor.y) / 2, 20, isGrand ? "#ffd45b" : isVault ? "#8fcaff" : "#c7f09a");
     spanBonus = isGrand
       ? GRAND_KILN_VIADUCT_SCORE
       : isVault ? VAULT_VIADUCT_SCORE : VIADUCT_SCORE;
@@ -1239,6 +1412,7 @@ function lockRouteAnchor() {
   state.score += anchorPoints + spanBonus;
   const lockedId = anchor.id;
   state.completed += 1;
+  spawnParticleBurst(anchor.x, anchor.y, isGrand ? 26 : 18, isGrand ? "#ffd45b" : isVault ? "#8fcaff" : "#c7f09a");
   playUiSound(620, 0.18);
   if (state.completed >= route.anchors.length) {
     setMessage(isGrand
@@ -1298,6 +1472,7 @@ function moveKilnScout(direction) {
 
   state.scoutX = nextX;
   state.scoutY = supportY;
+  spawnParticleBurst(state.scoutX, state.scoutY - 7, 5, isGrandKilnLevel() ? "#ffe28a" : isVaultLevel() ? "#9bcfff" : "#c7f09a");
   if (state.scoutX >= SCOUT_EXIT_X) {
     state.finished = true;
     state.won = true;
@@ -1310,6 +1485,7 @@ function moveKilnScout(direction) {
         ? Math.min(VAULT_MAX_TIME_BONUS, Math.max(0, Math.floor((VAULT_CRITICAL_TIME - state.crackElapsed) * VAULT_TIME_SCORE)))
         : Math.max(0, Math.round((THERMAL_CRITICAL_TIME - state.crackElapsed) * THERMAL_TIME_SCORE));
     state.score += state.timeBonus;
+    spawnParticleBurst(state.scoutX, state.scoutY - 18, isGrand ? 84 : 48, isGrand ? "#ffd45b" : "#c7f09a");
     const completedLevel = state.selectedLevel + 1;
     if (!completedLevels.includes(completedLevel)) completedLevels.push(completedLevel);
     unlockedLevel = Math.min(LEVELS.length, Math.max(unlockedLevel, completedLevel + 1));
@@ -1357,6 +1533,7 @@ function fireVessel() {
   state.heat = Math.min(HEAT_MAX, state.heat + 7);
 
   if (angleGood && glazeGood && heatGood) {
+    spawnParticleBurst(targetX(vessel.angle), 314, 22, GLAZES[vessel.glaze].color);
     let awardedPoints = 0;
     if (isFoundryLevel()) {
       const angleAccuracy = Math.max(0, 1 - angleDifference / aimTolerance);
@@ -1425,6 +1602,7 @@ function restartGame() {
   state.victoryElapsed = 0;
   state.barrierElapsed = 0;
   state.hudElapsed = 0;
+  state.particles = [];
   state.finished = false;
   state.won = false;
   state.failed = false;
@@ -1586,6 +1764,32 @@ function drawKilnFog() {
     ctx.fill();
   });
 
+  ctx.restore();
+}
+
+function drawAmbientEmbers() {
+  if (reducedMotionPreference.matches) return;
+  const ctx = context;
+  const color = isGrandKilnLevel()
+    ? "#ffd45b"
+    : isVaultLevel() ? "#8fcaff" : "#f2a05b";
+  ctx.save();
+  for (let index = 0; index < 26; index += 1) {
+    const speed = 8 + (index % 6) * 3;
+    const travel = (state.elapsed * speed + index * 49) % (HEIGHT + 50);
+    const y = HEIGHT - travel;
+    if (y < 42 || y > HEIGHT - 18) continue;
+    const drift = Math.sin(state.elapsed * 0.62 + index * 1.7) * 16;
+    const x = (index * 179 + drift + WIDTH) % WIDTH;
+    const pulse = 0.55 + Math.sin(state.elapsed * 2.8 + index) * 0.28;
+    ctx.globalAlpha = pulse * (0.32 + (index % 3) * 0.1);
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    ctx.arc(x, y, 1 + (index % 3) * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -2840,6 +3044,8 @@ function drawFrame() {
     drawTheodolite();
     if (isFoundryLevel()) drawFoundryMovingBarriers();
   }
+  drawAmbientEmbers();
+  drawParticleEffects();
   if (state.won) drawVictoryAnimation();
 }
 
@@ -2913,6 +3119,7 @@ function update(delta) {
   }
   state.heat = Math.max(HEAT_MIN, Math.min(HEAT_MAX, state.heat));
   state.elapsed += delta;
+  updateParticleEffects(delta);
   if (state.won) state.victoryElapsed += delta;
   if (state.selectedLevel === 0 && !state.finished) {
     state.barrierElapsed += delta;
@@ -2976,11 +3183,22 @@ document.getElementById("menu-exit").addEventListener("click", () => {
   showMenuDialog("exit");
 });
 soundButton.addEventListener("click", () => {
-  state.soundEnabled = !state.soundEnabled;
-  soundButton.setAttribute("aria-pressed", String(state.soundEnabled));
-  soundLabel.textContent = state.soundEnabled ? "Sound on" : "Sound off";
-  document.getElementById("sound-icon").textContent = state.soundEnabled ? "♫" : "♪";
-  playUiSound(620, 0.12);
+  setSoundEnabled(!state.soundEnabled);
+});
+document.addEventListener("visibilitychange", () => {
+  if (!audioContext || !state.soundEnabled) return;
+  if (document.hidden) {
+    stopBackgroundMusic();
+    audioContext.suspend().catch((error) => {
+      console.warn("Background audio could not be paused.", error);
+    });
+  } else {
+    audioContext.resume().then(() => {
+      if (state.soundEnabled) scheduleBackgroundMusic();
+    }).catch((error) => {
+      console.warn("Background audio could not be resumed.", error);
+    });
+  }
 });
 document.getElementById("dialog-close").addEventListener("click", () => menuDialog.close());
 menuDialog.addEventListener("click", (event) => {
