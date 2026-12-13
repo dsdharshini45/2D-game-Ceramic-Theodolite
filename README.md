@@ -25,15 +25,15 @@ JavaScript dependencies.
 - **Left / Right**: adjust the theodolite angle or aiming scope
 - **1 / 2 / 3**: select celadon, iron ash, or cobalt glaze
 - **Up / Down**: add fuel or vent the kiln; press again to return to steady cooling
-- **A / D**: move the Level 2 kiln scout across supported platforms and viaducts
+- **A / D**: move the Level 2 or 3 kiln scout across supported platforms and viaducts
 - **Space**: lock an anchor/target or fire the active vessel
 - **R**: restart the current level
 
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
-Level 2 also has touch-friendly scout movement buttons.
-Its aiming buttons fine-tune by 0.1°; the scope eases toward the selected angle.
-The scope eases smoothly in every chamber; its readout shows the current bearing,
-and live indicators show when the active target is near or within its firing tolerance.
+Levels 2 and 3 have touch-friendly scout movement buttons. Aiming buttons
+fine-tune by 0.1°; the scope eases toward the selected angle. Its readout shows
+the current bearing, and live indicators show when the active target is near or
+within its firing tolerance.
 
 ## Level mechanics
 
@@ -47,4 +47,9 @@ and live indicators show when the active target is near or within its firing tol
   thermal-progress units and the chamber breaches at 60. Earn points for
   accurate anchors and completed viaducts, plus an exit-time bonus. Victory
   unlocks Level 3; retry resets the route, score, and hazard.
+- **Level 3 — Cobalt Crossing**: align six anchors in order (A → B, C → D,
+  E → F) to build three bridges across the cobalt vault. Guide the scout to
+  the exit before collapse; the tighter timer accelerates through three
+  stages. Accurate anchors, completed bridges, and a fast escape award up to
+  1,050 points. Victory unlocks Level 4; retry resets the route and timer.
 
