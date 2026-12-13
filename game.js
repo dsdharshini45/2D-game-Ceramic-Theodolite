@@ -159,6 +159,10 @@ const GRAND_KILN_CHASMS = [
   { x: 470, width: 115, top: 320 },
   { x: 655, width: 100, top: 365 }
 ];
+const GRAND_KILN_BARRIERS = [
+  { baseX: 430, y: 400, width: 86, height: 12, axis: "x", range: 230, speed: 0.72, label: "CROWN SWEEP" },
+  { x: 185, baseY: 350, width: 14, height: 60, axis: "y", range: 90, speed: 0.46, phase: -Math.PI / 2, label: "FOG SHUTTER" }
+];
 const GRAND_KILN_ANCHORS = [
   { id: "A", angle: 15, x: 245, y: 380, platform: 0, side: "right" },
   { id: "B", angle: 34.75, x: 400, y: 320, platform: 1, side: "left" },
@@ -170,6 +174,10 @@ const GRAND_KILN_ANCHORS = [
 const GRAND_KILN_ANCHOR_RADIUS = 4;
 const GRAND_KILN_CRITICAL_TIME = 72;
 const GRAND_KILN_WARNING_TIME = 46;
+const GRAND_KILN_FOG_PERIOD = 14;
+const GRAND_KILN_FOG_WARNING_START = 4.5;
+const GRAND_KILN_FOG_DENSE_START = 5.8;
+const GRAND_KILN_FOG_CLEAR_START = 9.6;
 const GRAND_KILN_ANCHOR_SCORE = 190;
 const GRAND_KILN_VIADUCT_SCORE = 90;
 const GRAND_KILN_TIME_SCORE = 4;
@@ -262,7 +270,7 @@ const LEVELS = [
     name: "Grand Kiln",
     icon: "✺",
     difficulty: "Master",
-    description: "Cross three abyssal chasms on golden viaducts. Link six kiln nodes and guide the scout to the crown before the Grand Kiln erupts.",
+    description: "Read the fog and time moving golden gates while linking six nodes across deep chasms. Guide the scout to the crown before eruption.",
     room: "THE GRAND KILN",
     objectiveCount: 6,
     objectiveLabel: "NODES",
@@ -351,6 +359,36 @@ function getFoundryMovingBarriers() {
       ? { ...barrier, x: barrier.baseX + offset }
       : { ...barrier, y: barrier.baseY + offset };
   });
+}
+
+function getGrandKilnMovingBarriers() {
+  return GRAND_KILN_BARRIERS.map((barrier) => {
+    const offset = reducedMotionPreference.matches
+      ? barrier.range
+      : Math.sin(state.elapsed * barrier.speed + (barrier.phase || 0)) * barrier.range;
+    return barrier.axis === "x"
+      ? { ...barrier, x: barrier.baseX + offset }
+      : { ...barrier, y: barrier.baseY + offset };
+  });
+}
+
+function getGrandKilnFogCycle() {
+  if (reducedMotionPreference.matches) return { dense: false, warning: false };
+  const cycle = state.elapsed % GRAND_KILN_FOG_PERIOD;
+  return {
+    dense: cycle >= GRAND_KILN_FOG_DENSE_START && cycle < GRAND_KILN_FOG_CLEAR_START,
+    warning: cycle >= GRAND_KILN_FOG_WARNING_START && cycle < GRAND_KILN_FOG_DENSE_START
+  };
+}
+
+function isGrandKilnLaserBlocked() {
+  const anchor = getRouteGeometry().anchors[state.completed];
+  if (!anchor) return false;
+  const origin = { x: 128, y: 442 };
+  const destination = { x: targetX(state.angle), y: anchor.y };
+  return getGrandKilnMovingBarriers().some((barrier) =>
+    segmentIntersectsRect(origin, destination, barrier)
+  );
 }
 
 function isFoundryLaserBlocked() {
@@ -472,7 +510,7 @@ function showMenuDialog(kind) {
         <li><span>03</span><span><strong>Cobalt Crossing.</strong> Lock A → B, C → D, and E → F to span three chasms, then guide the scout to the exit before the vault collapses. Precise anchors, completed spans, and a fast escape earn up to 1,050 points.</span></li>
         <li><span>04</span><span><strong>Pendulum Foundry.</strong> Fire five vessels within 3° of their bearing using the correct glaze and heat. Moving shutters block the laser; wait for a clear sight line. Precise shots score up to 1,000 points and unlock the Ashen Kiln.</span></li>
         <li><span>05</span><span><strong>Ashen Kiln.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
-        <li><span>06</span><span><strong>Grand Kiln.</strong> Link A → B, C → D, and E → F to bridge three deep gulfs with golden spans. Guide the scout to the crown before eruption.</span></li>
+        <li><span>06</span><span><strong>Grand Kiln.</strong> Read fog banks and time moving golden gates while linking A → B, C → D, and E → F across three deep gulfs. Reach the crown before eruption.</span></li>
       </ol>
       <div class="dialog-actions"><button class="dialog-action" id="instructions-play" type="button">Ready to fire</button></div>`;
   } else {
@@ -504,7 +542,7 @@ function startSurvey(levelIndex = 0) {
   gameScreen.classList.toggle("is-grand-kiln-level", isGrand);
   beginnerObjective.hidden = !isBeginnerLevel;
   foundryObjective.hidden = !isFoundry;
-  foundryWarning.hidden = !isFoundry;
+  foundryWarning.hidden = !isFoundry && !isGrand;
   bridgeObjective.hidden = !isCrackedLevel;
   vaultObjective.hidden = !isVault && !isGrand;
   document.getElementById("vault-title").textContent = isGrand ? "GOLDEN VIADUCTS" : "COBALT ROUTE";
@@ -546,7 +584,7 @@ function startSurvey(levelIndex = 0) {
       : isFoundry
         ? "Pendulum Foundry: fire five vessels while moving gates cross the laser sight line"
       : isGrand
-        ? "Grand Kiln: link six golden kiln nodes across three deep chasms and guide the scout to the crown"
+        ? "Grand Kiln: solve six laser alignments through sweeping fog and moving gates, build three golden spans, then reach the crown before eruption"
       : isCrackedLevel
         ? "Cracked Chamber: build laser viaducts between ceramic platforms and guide the scout across two chasms"
         : isVault
@@ -756,6 +794,8 @@ function updateAlignmentFeedback() {
       message = isGrandKilnLevel()
         ? "GRAND KILN ERUPTION · RETRY LEVEL"
         : isVaultLevel() ? "VAULT BREACH · RETRY LEVEL" : "THERMAL BREACH · RESTART LEVEL";
+    } else if (isGrandKilnLevel() && isGrandKilnLaserBlocked()) {
+      message = "GOLDEN GATE BLOCKS SIGHT · WAIT FOR CLEAR WINDOW";
     } else if (!alignment) {
       status = "is-aligned";
       message = isGrandKilnLevel()
@@ -805,11 +845,23 @@ function updateAlignmentFeedback() {
     beginnerHazardWarning.hidden = true;
   }
   const foundryBlocked = isFoundryLevel() && isFoundryLaserBlocked();
-  foundryWarning.hidden = !isFoundryLevel() || state.finished;
-  foundryWarning.classList.toggle("is-active", foundryBlocked);
-  foundryWarningText.textContent = foundryBlocked
-    ? "SIGHT LINE BLOCKED · WAIT FOR GATE"
-    : "GATES MOVING · WATCH FOR CLEAR WINDOW";
+  const grandBlocked = isGrandKilnLevel() && isGrandKilnLaserBlocked();
+  const grandFog = isGrandKilnLevel() ? getGrandKilnFogCycle() : null;
+  foundryWarning.hidden = (!isFoundryLevel() && !isGrandKilnLevel()) || state.finished;
+  foundryWarning.classList.toggle("is-active", foundryBlocked || grandBlocked || Boolean(grandFog && (grandFog.dense || grandFog.warning)));
+  foundryWarningText.textContent = isGrandKilnLevel()
+    ? grandBlocked
+      ? "GATE BLOCKS SIGHT · WAIT FOR THE CLEAR WINDOW"
+      : grandFog.dense
+        ? "DENSE FOG · TRUST THE GREEN ALIGNMENT"
+        : grandFog.warning
+          ? "FOG BANK APPROACHING · GATES STILL MOVING"
+          : reducedMotionPreference.matches
+            ? "GATES PARKED · SIGHT PATHS CLEAR"
+            : "GOLDEN GATES SWEEP · WATCH FOR AN OPENING"
+    : foundryBlocked
+      ? "SIGHT LINE BLOCKED · WAIT FOR GATE"
+      : "GATES MOVING · WATCH FOR CLEAR WINDOW";
   angleReadout.textContent = `${state.angle.toFixed(1)}°`;
   alignmentFeedback.classList.remove("is-off", "is-near", "is-aligned");
   alignmentFeedback.classList.add(status);
@@ -835,18 +887,22 @@ function updateLevelResult() {
     : isVaultLevel() ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE;
   levelResult.classList.toggle("is-victory", state.won);
   levelResult.classList.toggle("is-defeat", state.failed);
-  resultKicker.textContent = `LEVEL ${levelNumber} · ${state.won ? "VICTORY" : "DEFEAT"}`;
+  levelResult.classList.toggle("is-grand-victory", isGrand && state.won);
+  levelResult.classList.toggle("is-grand-defeat", isGrand && state.failed);
+  resultKicker.textContent = isGrand && state.won
+    ? "FINAL CHAMBER · SURVEY COMPLETE"
+    : `LEVEL ${levelNumber} · ${state.won ? "VICTORY" : "DEFEAT"}`;
   resultTitle.textContent = state.won
-    ? isGrand ? "Grand Kiln mastered" : isVaultLevel() ? "Vault conquered" : "Chamber clear"
+    ? isGrand ? "The kiln is yours" : isVaultLevel() ? "Vault conquered" : "Chamber clear"
     : isGrand ? "Grand Kiln eruption" : isVaultLevel() ? "Vault collapsed" : "Thermal breach";
   resultSummary.textContent = state.won
     ? isGrand
-      ? "Six golden nodes linked the crown platforms. The kiln scout reached the Grand Kiln summit; the final chamber is complete."
+      ? "Fog, moving gates, and the thermal surge conquered. The kiln scout reached the crown; the entire survey is complete."
       : `The kiln scout reached the exit before ${isVaultLevel() ? "the cobalt vault collapsed" : "the thermal cracks breached the chamber"}. ${levelNumber < LEVELS.length ? `Level ${levelNumber + 1} is unlocked.` : "Every chamber is complete."}`
     : `${isGrand ? "The Grand Kiln erupted" : isVaultLevel() ? "The cobalt vault collapsed" : "The thermal cracks reached critical supports"} before the scout escaped. Retry to start a fresh run.`;
   resultScore.textContent = String(state.score);
   resultBonus.textContent = state.won
-    ? `Time bonus +${state.timeBonus}`
+    ? isGrand ? `CROWN REACHED · TIME BONUS +${state.timeBonus}` : `Time bonus +${state.timeBonus}`
     : "No exit bonus — try a faster route";
   resultScore.nextElementSibling.textContent = ` / ${scoreLimit}`;
   retryLevelButton.textContent = `Retry Level ${levelNumber}`;
@@ -943,15 +999,17 @@ function updateHud() {
       const connected = index < state.completed;
       const active = index === state.completed && !state.finished;
       const alignment = active ? getCrackedAlignment() : null;
-      const aligned = Boolean(alignment && alignment.aligned);
-      const near = Boolean(alignment && !aligned && alignment.horizontalError <= 24);
+      const blocked = Boolean(active && isGrand && isGrandKilnLaserBlocked());
+      const aligned = Boolean(alignment && alignment.aligned && !blocked);
+      const near = Boolean(alignment && !aligned && !blocked && alignment.horizontalError <= 24);
       item.classList.toggle("is-connected", connected);
       item.classList.toggle("is-current", active);
       item.classList.toggle("is-aligned", aligned);
       item.classList.toggle("is-near", near);
+      item.classList.toggle("is-blocked", blocked);
       item.querySelector("strong").textContent = connected
         ? "LOCKED"
-        : aligned ? "ALIGNED" : near ? "NEAR" : active ? "AIM HERE" : "WAITING";
+        : blocked ? "BLOCKED" : aligned ? "ALIGNED" : near ? "NEAR" : active ? "AIM HERE" : "WAITING";
     }
   }
   bridgeInstructions.textContent = state.won
@@ -961,14 +1019,14 @@ function updateHud() {
       : "Aim with the slider or ← / → and wait for the green ALIGNED signal. Lock A → B and C → D to build each span; unsupported chasms block the scout.";
   vaultInstructions.textContent = state.won
     ? isGrand
-      ? "All six golden nodes are linked and the kiln scout has reached the Grand Kiln crown."
+      ? "Fog, moving gates, and the thermal surge are overcome. The kiln scout has reached the Grand Kiln crown."
       : "All six anchors are locked and the scout has escaped the cobalt vault."
     : state.completed >= VAULT_ANCHORS.length
       ? isGrand
-        ? "All three golden viaducts are complete. Guide the scout to the crown before the Grand Kiln erupts."
+        ? "All three golden viaducts are complete. Guide the scout through the shifting fog to the crown before eruption."
         : "All three viaducts are complete. Guide the scout to the exit before the vault collapses."
       : isGrand
-        ? "Link A → B, C → D, and E → F across the three deep gulfs. The Grand Kiln erupts after 72 seconds."
+        ? "Link A → B, C → D, and E → F. Moving gates block the laser; fog veils the nodes, while the console reports aim and gate status. Reach the crown before eruption."
         : "Lock A → B, C → D, and E → F in order. The vault collapses faster than the Cracked Chamber, so move quickly.";
   let scoutPosition = "ON PLATFORM 1";
   if (state.won) {
@@ -1146,6 +1204,13 @@ function lockRouteAnchor() {
     playUiSound(170, 0.16);
     const error = alignment ? alignment.errorDegrees.toFixed(1) : "—";
     setMessage(`The laser is ${error}° off anchor ${anchor.id}. Fine-tune the scope and wait for the aligned signal.`);
+    updateHud();
+    return;
+  }
+
+  if (isGrandKilnLevel() && isGrandKilnLaserBlocked()) {
+    playUiSound(150, 0.18);
+    setMessage("A golden gate crosses the laser sight. Wait until the console shows a clear window, then lock the node.");
     updateHud();
     return;
   }
@@ -1370,7 +1435,7 @@ function restartGame() {
     ? `Alignment puzzle: connect A → B → C → D with clear laser paths. Aim within ${BEGINNER_AIM_TOLERANCE}° and avoid every masonry obstacle.`
     : isRouteLevel
       ? isGrandKilnLevel()
-        ? "Grand Kiln: link six golden nodes across three deep chasms, then guide the scout to the crown before the eruption."
+        ? "Grand Kiln: use the green alignment through the fog, wait for the moving gates to clear each laser, and guide the scout across three golden spans before eruption."
         : isVaultLevel()
           ? "Cobalt Crossing: lock A → B, C → D, and E → F, then guide the scout to the exit before the vault collapses. Fine aim earns more points."
           : "Cracked Chamber: aim at A → B, then C → D, and wait for the green ALIGNED signal before locking each point. Move the scout with A / D or the arrow buttons; reach the exit before the cracks spread."
@@ -1986,8 +2051,9 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   const aimX = targetX(state.angle);
   const bridgeAlignment = isLaserRouteLevel() && isLaser ? getCrackedAlignment() : null;
   const grandKiln = isGrandKilnLevel();
-  const bridgeAligned = bridgeAlignment?.aligned || false;
-  const bridgeNear = bridgeAlignment && bridgeAlignment.horizontalError <= 24;
+  const grandBlocked = grandKiln && isLaser && isGrandKilnLaserBlocked();
+  const bridgeAligned = Boolean(bridgeAlignment?.aligned && !grandBlocked);
+  const bridgeNear = bridgeAlignment && bridgeAlignment.horizontalError <= 24 && !grandBlocked;
   const beginnerTarget = state.selectedLevel === 0 && isLaser ? BEGINNER_TARGETS[state.completed] : null;
   const beginnerError = beginnerTarget ? Math.abs(state.angle - beginnerTarget.angle) : Infinity;
   const beginnerBlocked = Boolean(beginnerTarget && isBeginnerLaserBlocked(beginnerTarget));
@@ -2028,6 +2094,10 @@ function drawTheodolite(aimY = 314, isLaser = false) {
     beam.addColorStop(0, "rgba(102, 57, 63, 0.12)");
     beam.addColorStop(0.65, "rgba(220, 74, 63, 0.78)");
     beam.addColorStop(1, "rgba(255, 130, 103, 0.98)");
+  } else if (grandBlocked) {
+    beam.addColorStop(0, "rgba(102, 57, 63, 0.12)");
+    beam.addColorStop(0.65, "rgba(220, 74, 63, 0.78)");
+    beam.addColorStop(1, "rgba(255, 130, 103, 0.98)");
   } else {
     beam.addColorStop(0, isLaser ? "rgba(255, 158, 91, 0.12)" : "rgba(248, 217, 153, 0.04)");
     beam.addColorStop(0.65, isLaser ? "rgba(255, 151, 81, 0.78)" : "rgba(248, 217, 153, 0.58)");
@@ -2037,7 +2107,7 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.strokeStyle = beam;
   ctx.lineWidth = isLaser ? 2.5 : 1.5;
   if (isLaser) {
-    ctx.shadowColor = beginnerBlocked || foundryBlocked
+    ctx.shadowColor = beginnerBlocked || foundryBlocked || grandBlocked
       ? "#ff7652"
       : grandKiln && scopeAligned ? "#ffdb70" : scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
     ctx.shadowBlur = bridgeAlignment || beginnerTarget ? (scopeAligned ? 22 : scopeNear ? 17 : 12) * pulse : 12;
@@ -2051,7 +2121,7 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.restore();
   ctx.setLineDash([]);
 
-  ctx.strokeStyle = foundryBlocked
+  ctx.strokeStyle = foundryBlocked || grandBlocked
     ? "rgba(255, 130, 103, 0.96)"
     : bridgeAlignment || beginnerTarget
     ? grandKiln
@@ -2638,6 +2708,101 @@ function drawKilnScout() {
   ctx.fill();
 }
 
+function drawGrandKilnMovingBarriers() {
+  const ctx = context;
+  const anchor = getRouteGeometry().anchors[state.completed];
+  const origin = { x: 128, y: 442 };
+  const destination = anchor ? { x: targetX(state.angle), y: anchor.y } : null;
+  getGrandKilnMovingBarriers().forEach((barrier) => {
+    const horizontal = barrier.axis === "x";
+    const rail = horizontal
+      ? { x: barrier.baseX - barrier.range, y: barrier.y + barrier.height / 2, width: barrier.range * 2 + barrier.width, height: 3 }
+      : { x: barrier.x + barrier.width / 2, y: barrier.baseY - barrier.range, width: 3, height: barrier.range * 2 + barrier.height };
+    const blocking = Boolean(destination && segmentIntersectsRect(origin, destination, barrier));
+    ctx.save();
+    ctx.fillStyle = "rgba(25, 17, 12, 0.8)";
+    ctx.fillRect(rail.x, rail.y, rail.width, rail.height);
+    ctx.fillStyle = blocking ? "rgba(255, 114, 75, 0.9)" : "rgba(255, 214, 104, 0.76)";
+    if (horizontal) {
+      ctx.fillRect(rail.x, rail.y - 2, 5, 7);
+      ctx.fillRect(rail.x + rail.width - 5, rail.y - 2, 5, 7);
+    } else {
+      ctx.fillRect(rail.x - 2, rail.y, 7, 5);
+      ctx.fillRect(rail.x - 2, rail.y + rail.height - 5, 7, 5);
+    }
+
+    const metal = ctx.createLinearGradient(
+      barrier.x,
+      barrier.y,
+      horizontal ? barrier.x : barrier.x + barrier.width,
+      horizontal ? barrier.y + barrier.height : barrier.y
+    );
+    metal.addColorStop(0, blocking ? "#ffb27b" : "#ffe7a0");
+    metal.addColorStop(0.5, blocking ? "#bd573b" : "#ad7728");
+    metal.addColorStop(1, "#49321e");
+    ctx.shadowColor = blocking ? "#ff7652" : "#ffd45b";
+    ctx.shadowBlur = blocking ? 17 : 12;
+    ctx.fillStyle = metal;
+    roundedRect(ctx, barrier.x, barrier.y, barrier.width, barrier.height, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = blocking ? "rgba(255, 195, 160, 0.96)" : "rgba(255, 235, 174, 0.92)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(49, 32, 18, 0.86)";
+    ctx.lineWidth = 2;
+    const slots = horizontal ? 6 : 4;
+    for (let index = 0; index < slots; index += 1) {
+      const ratio = (index + 1) / (slots + 1);
+      ctx.beginPath();
+      if (horizontal) {
+        ctx.moveTo(barrier.x + barrier.width * ratio, barrier.y + 3);
+        ctx.lineTo(barrier.x + barrier.width * ratio, barrier.y + barrier.height - 3);
+      } else {
+        ctx.moveTo(barrier.x + 3, barrier.y + barrier.height * ratio);
+        ctx.lineTo(barrier.x + barrier.width - 3, barrier.y + barrier.height * ratio);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = blocking ? "#ffb394" : "rgba(255, 232, 175, 0.92)";
+    ctx.font = "7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(blocking ? "SIGHT BLOCKED" : barrier.label, barrier.x + barrier.width / 2, barrier.y - 5);
+    ctx.restore();
+  });
+}
+
+function drawGrandKilnFogVeil() {
+  const fog = getGrandKilnFogCycle();
+  if (!fog.dense && !fog.warning) return;
+  const ctx = context;
+  const time = reducedMotionPreference.matches ? 0 : state.elapsed;
+  const alpha = fog.dense ? 0.25 + Math.sin(time * 2.2) * 0.03 : 0.1;
+  const offset = ((time * 24) % (WIDTH + 680)) - 680;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(32, 326);
+  ctx.quadraticCurveTo(115, 117, 480, 98);
+  ctx.quadraticCurveTo(846, 117, 928, 326);
+  ctx.lineTo(928, 419);
+  ctx.lineTo(32, 419);
+  ctx.closePath();
+  ctx.clip();
+  const veil = ctx.createLinearGradient(0, 170, 0, 420);
+  veil.addColorStop(0, `rgba(222, 220, 207, ${alpha * 0.1})`);
+  veil.addColorStop(0.55, `rgba(224, 222, 205, ${alpha})`);
+  veil.addColorStop(1, `rgba(236, 191, 121, ${alpha * 0.16})`);
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 170, WIDTH, 250);
+  const bank = ctx.createLinearGradient(offset, 0, offset + 680, 0);
+  bank.addColorStop(0, "rgba(232, 225, 209, 0)");
+  bank.addColorStop(0.45, `rgba(231, 227, 213, ${alpha})`);
+  bank.addColorStop(1, "rgba(232, 225, 209, 0)");
+  ctx.fillStyle = bank;
+  ctx.fillRect(0, 240, WIDTH, 128);
+  ctx.restore();
+}
+
 function drawCrackedChamberFrame() {
   const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
@@ -2652,6 +2817,10 @@ function drawCrackedChamberFrame() {
   drawViaductPreview();
   drawKilnExit();
   drawCrackedAnchors();
+  if (isGrandKilnLevel()) {
+    drawGrandKilnMovingBarriers();
+    drawGrandKilnFogVeil();
+  }
   drawKilnScout();
   const activeAnchor = route.anchors[Math.min(state.completed, route.anchors.length - 1)];
   drawTheodolite(activeAnchor.y, true);
@@ -2676,38 +2845,44 @@ function drawFrame() {
 
 function drawVictoryAnimation() {
   const ctx = context;
+  const grand = isGrandKilnLevel();
   if (reducedMotionPreference.matches) {
     const glow = ctx.createRadialGradient(480, 340, 12, 480, 340, 250);
-    glow.addColorStop(0, "rgba(245, 214, 146, 0.12)");
-    glow.addColorStop(1, "rgba(245, 214, 146, 0)");
+    glow.addColorStop(0, grand ? "rgba(255, 213, 92, 0.2)" : "rgba(245, 214, 146, 0.12)");
+    glow.addColorStop(1, grand ? "rgba(255, 213, 92, 0)" : "rgba(245, 214, 146, 0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     return;
   }
 
   const elapsed = state.victoryElapsed;
-  if (elapsed >= 2.8) return;
-  const opacity = 1 - elapsed / 2.8;
-  const colors = ["#f3d28e", "#c5e1a2", "#a9c8e8", "#f0a86f"];
+  const duration = grand ? 4.2 : 2.8;
+  if (elapsed >= duration) return;
+  const opacity = 1 - elapsed / duration;
+  const colors = grand
+    ? ["#fff0ae", "#ffd45c", "#e7a532", "#fff9dc"]
+    : ["#f3d28e", "#c5e1a2", "#a9c8e8", "#f0a86f"];
+  const burstCount = grand ? 3 : 2;
+  const particlesPerBurst = grand ? 30 : 27;
   ctx.save();
-  for (let burst = 0; burst < 2; burst += 1) {
+  for (let burst = 0; burst < burstCount; burst += 1) {
     ctx.globalAlpha = opacity * 0.72;
-    ctx.strokeStyle = burst === 0 ? "#f3d28e" : "#c5e1a2";
+    ctx.strokeStyle = grand ? colors[burst] : burst === 0 ? "#f3d28e" : "#c5e1a2";
     ctx.shadowColor = ctx.strokeStyle;
     ctx.shadowBlur = 17;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(burst === 0 ? 300 : 660, 280, elapsed * (125 + burst * 24), 0, Math.PI * 2);
+    ctx.arc(burst === 0 ? 300 : burst === 1 ? 660 : 480, burst === 2 ? 190 : 280, elapsed * (125 + burst * 24), 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.shadowBlur = 0;
-  for (let index = 0; index < 54; index += 1) {
-    const burst = index < 27 ? 0 : 1;
-    const localIndex = index % 27;
-    const angle = (localIndex / 27) * Math.PI * 2 + burst * 0.13;
+  for (let index = 0; index < burstCount * particlesPerBurst; index += 1) {
+    const burst = Math.floor(index / particlesPerBurst);
+    const localIndex = index % particlesPerBurst;
+    const angle = (localIndex / particlesPerBurst) * Math.PI * 2 + burst * 0.13;
     const speed = 55 + (index * 29) % 76;
-    const originX = burst === 0 ? 300 : 660;
-    const originY = 280 + (index * 17) % 54;
+    const originX = burst === 0 ? 300 : burst === 1 ? 660 : 480;
+    const originY = (burst === 2 ? 190 : 280) + (index * 17) % 54;
     const x = originX + Math.cos(angle) * speed * elapsed;
     const y = originY + Math.sin(angle) * speed * elapsed + 28 * elapsed * elapsed;
     if (x < 0 || x > WIDTH || y < 0 || y > HEIGHT) continue;

@@ -62,8 +62,11 @@ within its firing tolerance.
   and unlocks Level 5.
 - **Level 5 — Ashen Kiln**: fire the ash-glazed vessels through narrow heat
   bands to unlock the final chamber.
-- **Level 6 — Grand Kiln**: lock six golden nodes in A → B, C → D, E → F order
-  to build three glowing spans across deep chasms. Guide the scout to the
-  crown before the 72-second eruption timer expires. Precise anchors, built
-  spans, and a fast escape award up to 1,690 points and complete the survey.
+- **Level 6 — Grand Kiln**: solve six laser alignments in A → B, C → D, E → F
+  order to build three glowing spans across deep chasms. Sweeping golden gates
+  block the laser and must be timed around; periodic fog banks veil the nodes,
+  while the alignment console stays reliable. Gate and fog warnings signal
+  when to wait or proceed. Guide the scout to the crown before the 72-second
+  eruption timer expires. Precise anchors, built spans, and a fast escape
+  award up to 1,690 points and trigger the grand finale.
 

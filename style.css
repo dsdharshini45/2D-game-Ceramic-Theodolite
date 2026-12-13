@@ -217,6 +217,56 @@ h1 span {
   animation: victory-card-reveal 680ms cubic-bezier(0.18, 0.72, 0.25, 1) both;
 }
 
+.level-result.is-grand-victory {
+  background: radial-gradient(ellipse at center, rgba(103, 70, 24, 0.48), rgba(15, 13, 16, 0.78) 72%);
+}
+
+.level-result.is-grand-victory .result-card {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(255, 222, 125, 0.86);
+  background:
+    radial-gradient(ellipse at 50% 0, rgba(245, 190, 78, 0.2), transparent 62%),
+    linear-gradient(145deg, rgba(52, 39, 20, 0.99), rgba(25, 22, 18, 0.99));
+  box-shadow: 0 0 56px rgba(255, 190, 58, 0.24), 0 18px 60px rgba(0, 0, 0, 0.52), inset 0 0 32px rgba(255, 207, 97, 0.08);
+  animation: grand-victory-reveal 900ms cubic-bezier(0.18, 0.72, 0.25, 1) both;
+}
+
+.level-result.is-grand-victory .result-kicker,
+.level-result.is-grand-victory .result-bonus {
+  color: #ffe18a;
+}
+
+.level-result.is-grand-victory .result-card h2 {
+  color: #fff1c5;
+  text-shadow: 0 0 24px rgba(255, 211, 105, 0.28);
+}
+
+.level-result.is-grand-victory .result-score {
+  border-color: rgba(255, 220, 137, 0.24);
+}
+
+.level-result.is-grand-victory .result-score strong {
+  color: #ffdd77;
+}
+
+.level-result.is-grand-victory .result-button {
+  border-color: rgba(255, 216, 125, 0.52);
+  background: linear-gradient(120deg, #76531e, #a2772b);
+  color: #fff4d1;
+}
+
+.level-result.is-grand-defeat .result-card {
+  border-color: rgba(227, 155, 67, 0.8);
+  box-shadow: 0 0 38px rgba(227, 155, 67, 0.17), 0 18px 60px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes grand-victory-reveal {
+  0% { opacity: 0; transform: translateY(22px) scale(0.9); box-shadow: 0 0 0 rgba(255, 190, 58, 0); }
+  62% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); box-shadow: 0 0 56px rgba(255, 190, 58, 0.24), 0 18px 60px rgba(0, 0, 0, 0.52), inset 0 0 32px rgba(255, 207, 97, 0.08); }
+}
+
 @keyframes victory-card-reveal {
   0% { opacity: 0; transform: translateY(14px) scale(0.94); box-shadow: 0 0 0 rgba(143, 190, 113, 0); }
   65% { opacity: 1; transform: translateY(-2px) scale(1.015); }
@@ -629,6 +679,16 @@ h1 span {
 .bridge-target-list li.is-connected {
   border-color: rgba(145, 170, 136, 0.35);
   color: #b9cca9;
+}
+
+.bridge-target-list li.is-blocked {
+  border-color: rgba(224, 104, 82, 0.58);
+  background: rgba(224, 104, 82, 0.08);
+  color: #efac99;
+}
+
+.bridge-target-list li.is-blocked strong {
+  color: #f08d78;
 }
 
 .bridge-target-list strong {
@@ -1706,6 +1766,39 @@ button:focus-visible {
 
   h1 {
     font-size: 27px;
+  }
+
+  .level-result.is-grand-victory .result-card {
+    padding: 8px 13px;
+  }
+
+  .level-result.is-grand-victory .result-kicker {
+    margin-bottom: 2px;
+    font-size: 7px;
+  }
+
+  .level-result.is-grand-victory .result-card h2 {
+    font-size: clamp(18px, 3.5vw, 24px);
+  }
+
+  .level-result.is-grand-victory .result-summary {
+    margin: 4px auto 6px;
+    font-size: 8px;
+    line-height: 1.25;
+  }
+
+  .level-result.is-grand-victory .result-score {
+    gap: 2px;
+    padding: 5px;
+  }
+
+  .level-result.is-grand-victory .result-bonus {
+    margin: 5px 0 7px;
+    font-size: 7px;
+  }
+
+  .level-result.is-grand-victory .result-button {
+    min-height: 27px;
   }
 }
 
