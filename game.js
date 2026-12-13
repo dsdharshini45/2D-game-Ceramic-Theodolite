@@ -2,6 +2,7 @@
 
 const canvas = document.getElementById("game-canvas");
 const context = canvas.getContext("2d");
+const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const angleSlider = document.getElementById("angle-slider");
 const angleReadout = document.getElementById("angle-readout");
 const heatReadout = document.getElementById("heat-readout");
@@ -1060,6 +1061,68 @@ function drawBackground() {
   ctx.fillText(chamberStatus, WIDTH - 220, 29);
 }
 
+function drawKilnFog() {
+  const ctx = context;
+  const time = reducedMotionPreference.matches ? 0 : state.elapsed;
+  const layers = [
+    { offset: 0, y: 205, width: 470, height: 36, speed: 15, opacity: 0.07 },
+    { offset: 330, y: 280, width: 610, height: 44, speed: -10, opacity: 0.055 },
+    { offset: 720, y: 348, width: 390, height: 30, speed: 19, opacity: 0.065 }
+  ];
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(32, 326);
+  ctx.quadraticCurveTo(115, 117, 480, 98);
+  ctx.quadraticCurveTo(846, 117, 928, 326);
+  ctx.lineTo(928, 419);
+  ctx.lineTo(32, 419);
+  ctx.closePath();
+  ctx.clip();
+
+  layers.forEach((layer, index) => {
+    const travel = time * layer.speed;
+    const span = WIDTH + layer.width;
+    const x = ((layer.offset + travel) % span + span) % span - layer.width;
+    const y = layer.y + Math.sin(time * 0.32 + index * 2.1) * 7;
+    const gradient = ctx.createLinearGradient(x, y, x + layer.width, y);
+    gradient.addColorStop(0, "rgba(224, 207, 183, 0)");
+    gradient.addColorStop(0.28, `rgba(224, 207, 183, ${layer.opacity * 0.55})`);
+    gradient.addColorStop(0.55, `rgba(224, 207, 183, ${layer.opacity})`);
+    gradient.addColorStop(0.82, `rgba(224, 207, 183, ${layer.opacity * 0.48})`);
+    gradient.addColorStop(1, "rgba(224, 207, 183, 0)");
+
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(
+      x + layer.width * 0.2, y - layer.height * 0.55,
+      x + layer.width * 0.28, y + layer.height * 0.66,
+      x + layer.width * 0.5, y + layer.height * 0.18
+    );
+    ctx.bezierCurveTo(
+      x + layer.width * 0.72, y - layer.height * 0.36,
+      x + layer.width * 0.82, y + layer.height * 0.7,
+      x + layer.width, y
+    );
+    ctx.lineTo(x + layer.width, y + layer.height);
+    ctx.bezierCurveTo(
+      x + layer.width * 0.77, y + layer.height * 0.56,
+      x + layer.width * 0.65, y + layer.height * 1.15,
+      x + layer.width * 0.45, y + layer.height * 0.72
+    );
+    ctx.bezierCurveTo(
+      x + layer.width * 0.22, y + layer.height * 1.04,
+      x + layer.width * 0.14, y + layer.height * 0.52,
+      x, y + layer.height
+    );
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
 function targetX(angle) {
   return 245 + ((angle - ANGLE_MIN) / (ANGLE_MAX - ANGLE_MIN)) * 510;
 }
@@ -1213,6 +1276,7 @@ function drawBeginnerTarget(target, index) {
 function drawBeginnerFrame() {
   const ctx = context;
   drawBackground();
+  drawKilnFog();
   drawShelf();
 
   const first = BEGINNER_TARGETS[0];
@@ -1771,6 +1835,7 @@ function drawKilnScout() {
 
 function drawCrackedChamberFrame() {
   drawCrackedChamberBackground();
+  drawKilnFog();
   drawThermalCracks();
   CRACKED_CHASMS.forEach(drawChasm);
   drawThermalCriticalAreas();
@@ -1795,6 +1860,7 @@ function drawFrame() {
     return;
   }
   drawBackground();
+  drawKilnFog();
   drawShelf();
   vessels.forEach((vessel, index) => drawVessel(vessel, index, state.elapsed));
   drawTheodolite();
