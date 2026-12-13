@@ -464,6 +464,37 @@ h1 span {
   color: #a4d3ff;
 }
 
+.is-grand-kiln-level .thermal-panel {
+  background: linear-gradient(130deg, rgba(184, 124, 27, 0.21), transparent 75%);
+}
+
+.is-grand-kiln-level .thermal-panel .section-heading h2 {
+  color: #f0c65d;
+}
+
+.is-grand-kiln-level .thermal-panel .thermal-fill {
+  background: linear-gradient(90deg, #a76b18, #ffe17b);
+}
+
+.is-grand-kiln-level .thermal-panel.is-warning {
+  background: linear-gradient(130deg, rgba(201, 140, 30, 0.3), rgba(71, 44, 13, 0.14));
+  box-shadow: inset 0 0 22px rgba(255, 190, 51, 0.12);
+}
+
+.is-grand-kiln-level .thermal-panel.is-warning .thermal-status,
+.is-grand-kiln-level .thermal-panel.is-critical .thermal-status {
+  color: #ffe28a;
+}
+
+.is-grand-kiln-level .thermal-panel.is-critical {
+  border-color: rgba(235, 171, 53, 0.82);
+  background: rgba(108, 66, 16, 0.3);
+}
+
+.is-grand-kiln-level .vault-objective .section-heading h2 {
+  color: #e4b957;
+}
+
 .thermal-panel .section-heading {
   min-height: 16px;
   margin-bottom: 9px;

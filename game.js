@@ -148,6 +148,33 @@ const VAULT_ANCHORS = [
 ];
 const VAULT_ANCHOR_RADIUS = 3.5;
 const LEVEL_THREE_MAX_SCORE = 1050;
+const GRAND_KILN_PLATFORMS = [
+  { x: 95, y: 380, width: 150, height: 36 },
+  { x: 400, y: 320, width: 70, height: 36 },
+  { x: 585, y: 365, width: 70, height: 36 },
+  { x: 755, y: 310, width: 155, height: 36 }
+];
+const GRAND_KILN_CHASMS = [
+  { x: 245, width: 155, top: 380 },
+  { x: 470, width: 115, top: 320 },
+  { x: 655, width: 100, top: 365 }
+];
+const GRAND_KILN_ANCHORS = [
+  { id: "A", angle: 15, x: 245, y: 380, platform: 0, side: "right" },
+  { id: "B", angle: 34.75, x: 400, y: 320, platform: 1, side: "left" },
+  { id: "C", angle: 43.63, x: 470, y: 320, platform: 1, side: "right" },
+  { id: "D", angle: 58.33, x: 585, y: 365, platform: 2, side: "left" },
+  { id: "E", angle: 67.25, x: 655, y: 365, platform: 2, side: "right" },
+  { id: "F", angle: 80, x: 755, y: 310, platform: 3, side: "left" }
+];
+const GRAND_KILN_ANCHOR_RADIUS = 4;
+const GRAND_KILN_CRITICAL_TIME = 72;
+const GRAND_KILN_WARNING_TIME = 46;
+const GRAND_KILN_ANCHOR_SCORE = 190;
+const GRAND_KILN_VIADUCT_SCORE = 90;
+const GRAND_KILN_TIME_SCORE = 4;
+const GRAND_KILN_MAX_TIME_BONUS = 280;
+const GRAND_KILN_MAX_SCORE = 1690;
 const FOUNDRY_MAX_SCORE = 1000;
 const FOUNDRY_BARRIERS = [
   { baseX: 260, y: 320, width: 90, height: 16, axis: "x", range: 92, speed: 0.88, label: "PENDULUM GATE" },
@@ -232,16 +259,14 @@ const LEVELS = [
     ]
   },
   {
-    name: "Celadon Crown",
+    name: "Grand Kiln",
     icon: "✺",
     difficulty: "Master",
-    description: "Master the last chamber: precise angles and the hottest fire yet.",
-    room: "CELADON CROWN",
-    vessels: [
-      { angle: 20, glaze: "celadon", minHeat: 54, maxHeat: 62 },
-      { angle: 48, glaze: "iron", minHeat: 71, maxHeat: 79 },
-      { angle: 78, glaze: "cobalt", minHeat: 83, maxHeat: 91 }
-    ]
+    description: "Cross three abyssal chasms on golden viaducts. Link six kiln nodes and guide the scout to the crown before the Grand Kiln erupts.",
+    room: "THE GRAND KILN",
+    objectiveCount: 6,
+    objectiveLabel: "NODES",
+    vessels: []
   }
 ];
 const LEVEL_PROGRESS_KEY = "ceramic-theodolite-level-progress-v2";
@@ -337,30 +362,39 @@ function isFoundryLaserBlocked() {
 }
 
 function isLaserRouteLevel() {
-  return state.selectedLevel === 1 || state.selectedLevel === 2;
+  return state.selectedLevel === 1 || state.selectedLevel === 2 || isGrandKilnLevel();
 }
 
 function isVaultLevel() {
   return state.selectedLevel === 2;
 }
 
+function isGrandKilnLevel() {
+  return state.selectedLevel === 5;
+}
+
 function getRouteGeometry() {
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   return {
-    anchors: isVault ? VAULT_ANCHORS : CRACKED_ANCHORS,
-    platforms: isVault ? VAULT_PLATFORMS : CRACKED_PLATFORMS,
-    chasms: isVault ? VAULT_CHASMS : CRACKED_CHASMS,
-    spans: isVault ? state.vaultSpans : state.bridgeSpans,
-    radius: isVault ? VAULT_ANCHOR_RADIUS : CRACKED_ANCHOR_RADIUS
+    anchors: isGrand ? GRAND_KILN_ANCHORS : isVault ? VAULT_ANCHORS : CRACKED_ANCHORS,
+    platforms: isGrand ? GRAND_KILN_PLATFORMS : isVault ? VAULT_PLATFORMS : CRACKED_PLATFORMS,
+    chasms: isGrand ? GRAND_KILN_CHASMS : isVault ? VAULT_CHASMS : CRACKED_CHASMS,
+    spans: isGrand || isVault ? state.vaultSpans : state.bridgeSpans,
+    radius: isGrand ? GRAND_KILN_ANCHOR_RADIUS : isVault ? VAULT_ANCHOR_RADIUS : CRACKED_ANCHOR_RADIUS
   };
 }
 
 function routeCriticalTime() {
-  return isVaultLevel() ? VAULT_CRITICAL_TIME : THERMAL_CRITICAL_TIME;
+  return isGrandKilnLevel()
+    ? GRAND_KILN_CRITICAL_TIME
+    : isVaultLevel() ? VAULT_CRITICAL_TIME : THERMAL_CRITICAL_TIME;
 }
 
 function routeWarningTime() {
-  return isVaultLevel() ? VAULT_WARNING_TIME : THERMAL_WARNING_TIME;
+  return isGrandKilnLevel()
+    ? GRAND_KILN_WARNING_TIME
+    : isVaultLevel() ? VAULT_WARNING_TIME : THERMAL_WARNING_TIME;
 }
 
 function setMessage(message) {
@@ -437,7 +471,8 @@ function showMenuDialog(kind) {
         <li><span>02</span><span><strong>Cracked Chamber.</strong> Aim at A → B, then C → D. Wait for the green ALIGNED signal before locking each node to build the viaducts.</span></li>
         <li><span>03</span><span><strong>Cobalt Crossing.</strong> Lock A → B, C → D, and E → F to span three chasms, then guide the scout to the exit before the vault collapses. Precise anchors, completed spans, and a fast escape earn up to 1,050 points.</span></li>
         <li><span>04</span><span><strong>Pendulum Foundry.</strong> Fire five vessels within 3° of their bearing using the correct glaze and heat. Moving shutters block the laser; wait for a clear sight line. Precise shots score up to 1,000 points and unlock the Ashen Kiln.</span></li>
-        <li><span>05</span><span><strong>Later firing rooms.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
+        <li><span>05</span><span><strong>Ashen Kiln.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
+        <li><span>06</span><span><strong>Grand Kiln.</strong> Link A → B, C → D, and E → F to bridge three deep gulfs with golden spans. Guide the scout to the crown before eruption.</span></li>
       </ol>
       <div class="dialog-actions"><button class="dialog-action" id="instructions-play" type="button">Ready to fire</button></div>`;
   } else {
@@ -461,15 +496,32 @@ function startSurvey(levelIndex = 0) {
   const isCrackedLevel = levelIndex === 1;
   const isVault = levelIndex === 2;
   const isFoundry = levelIndex === 3;
-  const isRouteLevel = isCrackedLevel || isVault;
+  const isGrand = levelIndex === 5;
+  const isRouteLevel = isCrackedLevel || isVault || isGrand;
   gameScreen.classList.toggle("is-beginner-level", isBeginnerLevel);
   gameScreen.classList.toggle("is-cracked-level", isRouteLevel);
   gameScreen.classList.toggle("is-vault-level", isVault);
+  gameScreen.classList.toggle("is-grand-kiln-level", isGrand);
   beginnerObjective.hidden = !isBeginnerLevel;
   foundryObjective.hidden = !isFoundry;
   foundryWarning.hidden = !isFoundry;
   bridgeObjective.hidden = !isCrackedLevel;
-  vaultObjective.hidden = !isVault;
+  vaultObjective.hidden = !isVault && !isGrand;
+  document.getElementById("vault-title").textContent = isGrand ? "GOLDEN VIADUCTS" : "COBALT ROUTE";
+  vaultObjective.querySelector(".micro-label").textContent = isGrand
+    ? "3 DEEP SPANS · 6 NODES"
+    : "A → B · C → D · E → F";
+  if (isGrand) {
+    const grandTargetNames = ["First crown ledge", "North landing", "North rim", "Deep landing", "East rim", "Crown platform"];
+    vaultObjective.querySelectorAll("li span:nth-child(2)").forEach((label, index) => {
+      label.textContent = grandTargetNames[index];
+    });
+  } else if (isVault) {
+    const vaultTargetNames = ["West lip", "High ledge", "High lip", "Deep ledge", "Deep lip", "Exit ledge"];
+    vaultObjective.querySelectorAll("li span:nth-child(2)").forEach((label, index) => {
+      label.textContent = vaultTargetNames[index];
+    });
+  }
   alignmentFeedback.hidden = false;
   scoutControls.hidden = !isRouteLevel;
   scoreReadout.hidden = !isBeginnerLevel && !isRouteLevel && !isFoundry;
@@ -477,13 +529,13 @@ function startSurvey(levelIndex = 0) {
   angleSlider.step = "0.1";
   glazeSection.hidden = isBeginnerLevel || isRouteLevel;
   heatSection.hidden = isBeginnerLevel || isRouteLevel;
-  document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : isRouteLevel ? "Anchor aim" : isFoundry ? "Gate timing" : "Alignment";
+  document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : isGrand ? "Crown aim" : isRouteLevel ? "Anchor aim" : isFoundry ? "Gate timing" : "Alignment";
   document.getElementById("legend-aim-label").textContent = isBeginnerLevel || isRouteLevel ? "LASER SIGHT" : "SIGHT LINE";
-  document.getElementById("legend-target-label").textContent = isBeginnerLevel ? "KILN NODE" : isRouteLevel ? isVault ? "VAULT ANCHOR" : "BRIDGE ANCHOR" : "ACTIVE VESSEL";
+  document.getElementById("legend-target-label").textContent = isBeginnerLevel ? "KILN NODE" : isGrand ? "GOLDEN NODE" : isRouteLevel ? isVault ? "VAULT ANCHOR" : "BRIDGE ANCHOR" : "ACTIVE VESSEL";
   document.getElementById("angle-hint").textContent = isBeginnerLevel ? "← → AIM SCOPE" : "← → ANGLE";
   document.getElementById("scout-hint").hidden = !isRouteLevel;
-  document.getElementById("panel-title").textContent = isBeginnerLevel ? "AIMING CONSOLE" : isRouteLevel ? isVault ? "VAULT CONSOLE" : "VIADUCT CONSOLE" : isFoundry ? "FOUNDRY CONSOLE" : "SURVEY CONSOLE";
-  document.getElementById("control-panel").setAttribute("aria-label", isRouteLevel ? "Viaduct and kiln scout controls" : isBeginnerLevel || isFoundry ? "Theodolite aiming controls" : "Firing controls");
+  document.getElementById("panel-title").textContent = isBeginnerLevel ? "AIMING CONSOLE" : isGrand ? "GRAND KILN CONSOLE" : isRouteLevel ? isVault ? "VAULT CONSOLE" : "VIADUCT CONSOLE" : isFoundry ? "FOUNDRY CONSOLE" : "SURVEY CONSOLE";
+  document.getElementById("control-panel").setAttribute("aria-label", isRouteLevel ? isGrand ? "Grand Kiln golden bridge and scout controls" : "Viaduct and kiln scout controls" : isBeginnerLevel || isFoundry ? "Theodolite aiming controls" : "Firing controls");
   document.getElementById("restart-label").textContent = isBeginnerLevel || isRouteLevel || isFoundry ? "Restart level" : "Restart survey";
   document.getElementById("fuel-hint").hidden = isBeginnerLevel || isRouteLevel;
   document.getElementById("vent-hint").hidden = isBeginnerLevel || isRouteLevel;
@@ -493,6 +545,8 @@ function startSurvey(levelIndex = 0) {
       ? "The Beginner's Kiln: aim theodolite laser at target A and target B"
       : isFoundry
         ? "Pendulum Foundry: fire five vessels while moving gates cross the laser sight line"
+      : isGrand
+        ? "Grand Kiln: link six golden kiln nodes across three deep chasms and guide the scout to the crown"
       : isCrackedLevel
         ? "Cracked Chamber: build laser viaducts between ceramic platforms and guide the scout across two chasms"
         : isVault
@@ -695,12 +749,18 @@ function updateAlignmentFeedback() {
     const alignment = getCrackedAlignment();
     if (state.won) {
       status = "is-aligned";
-      message = isVaultLevel() ? "COBALT ROUTE COMPLETE · EXIT REACHED" : "ROUTE COMPLETE · EXIT REACHED";
+      message = isGrandKilnLevel()
+        ? "GRAND KILN MASTERED · CROWN REACHED"
+        : isVaultLevel() ? "COBALT ROUTE COMPLETE · EXIT REACHED" : "ROUTE COMPLETE · EXIT REACHED";
     } else if (state.failed) {
-      message = isVaultLevel() ? "VAULT BREACH · RETRY LEVEL" : "THERMAL BREACH · RESTART LEVEL";
+      message = isGrandKilnLevel()
+        ? "GRAND KILN ERUPTION · RETRY LEVEL"
+        : isVaultLevel() ? "VAULT BREACH · RETRY LEVEL" : "THERMAL BREACH · RESTART LEVEL";
     } else if (!alignment) {
       status = "is-aligned";
-      message = isVaultLevel() ? "ALL SIX ANCHORS LOCKED · REACH THE EXIT" : "ALL ANCHORS LOCKED · WALK TO EXIT";
+      message = isGrandKilnLevel()
+        ? "ALL SIX GOLDEN NODES LINKED · REACH THE CROWN"
+        : isVaultLevel() ? "ALL SIX ANCHORS LOCKED · REACH THE EXIT" : "ALL ANCHORS LOCKED · WALK TO EXIT";
     } else if (alignment.aligned) {
       status = "is-aligned";
       const action = state.completed % 2 === 0 ? "LOCK ANCHOR" : "BUILD VIADUCT";
@@ -769,14 +829,21 @@ function updateLevelResult() {
   if (!showResult) return;
 
   const levelNumber = state.selectedLevel + 1;
-  const scoreLimit = isVaultLevel() ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE;
+  const isGrand = isGrandKilnLevel();
+  const scoreLimit = isGrand
+    ? GRAND_KILN_MAX_SCORE
+    : isVaultLevel() ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE;
   levelResult.classList.toggle("is-victory", state.won);
   levelResult.classList.toggle("is-defeat", state.failed);
   resultKicker.textContent = `LEVEL ${levelNumber} · ${state.won ? "VICTORY" : "DEFEAT"}`;
-  resultTitle.textContent = state.won ? (isVaultLevel() ? "Vault conquered" : "Chamber clear") : (isVaultLevel() ? "Vault collapsed" : "Thermal breach");
+  resultTitle.textContent = state.won
+    ? isGrand ? "Grand Kiln mastered" : isVaultLevel() ? "Vault conquered" : "Chamber clear"
+    : isGrand ? "Grand Kiln eruption" : isVaultLevel() ? "Vault collapsed" : "Thermal breach";
   resultSummary.textContent = state.won
-    ? `The kiln scout reached the exit before ${isVaultLevel() ? "the cobalt vault collapsed" : "the thermal cracks breached the chamber"}. ${levelNumber < LEVELS.length ? `Level ${levelNumber + 1} is unlocked.` : "Every chamber is complete."}`
-    : `${isVaultLevel() ? "The cobalt vault collapsed" : "The thermal cracks reached critical supports"} before the scout escaped. Retry to start a fresh run.`;
+    ? isGrand
+      ? "Six golden nodes linked the crown platforms. The kiln scout reached the Grand Kiln summit; the final chamber is complete."
+      : `The kiln scout reached the exit before ${isVaultLevel() ? "the cobalt vault collapsed" : "the thermal cracks breached the chamber"}. ${levelNumber < LEVELS.length ? `Level ${levelNumber + 1} is unlocked.` : "Every chamber is complete."}`
+    : `${isGrand ? "The Grand Kiln erupted" : isVaultLevel() ? "The cobalt vault collapsed" : "The thermal cracks reached critical supports"} before the scout escaped. Retry to start a fresh run.`;
   resultScore.textContent = String(state.score);
   resultBonus.textContent = state.won
     ? `Time bonus +${state.timeBonus}`
@@ -808,6 +875,7 @@ function setHeatMode(mode) {
 function updateHud() {
   const isBeginnerLevel = state.selectedLevel === 0;
   const isFoundry = isFoundryLevel();
+  const isGrand = isGrandKilnLevel();
   const isThermalLevel = isLaserRouteLevel();
   const isVault = isVaultLevel();
   const route = isThermalLevel ? getRouteGeometry() : null;
@@ -820,28 +888,30 @@ function updateHud() {
   heatReadout.textContent = `${roundedHeat}°`;
   heatFill.style.width = `${((state.heat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%`;
   heatMeter.setAttribute("aria-valuenow", String(roundedHeat));
-  progressLabel.textContent = isBeginnerLevel ? "TARGETS CONNECTED" : isThermalLevel ? "ANCHORS LOCKED" : "VESSELS FIRED";
+  progressLabel.textContent = isBeginnerLevel
+    ? "TARGETS CONNECTED"
+    : isGrand ? "GOLDEN NODES LINKED" : isThermalLevel ? "ANCHORS LOCKED" : "VESSELS FIRED";
   progressValue.innerHTML = `${state.completed} <span>/ ${objectiveCount}</span>`;
   scoreReadout.hidden = !isBeginnerLevel && !isThermalLevel && !isFoundry;
   scoreLabel.textContent = isFoundry
     ? "FOUNDRY SCORE"
-    : isThermalLevel ? (isVault ? "VAULT SCORE" : "CHAMBER SCORE") : "ACCURACY SCORE";
+    : isGrand ? "GRAND KILN SCORE" : isThermalLevel ? (isVault ? "VAULT SCORE" : "CHAMBER SCORE") : "ACCURACY SCORE";
   scoreMax.textContent = isThermalLevel
-    ? ` / ${isVault ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE}`
+    ? ` / ${isGrand ? GRAND_KILN_MAX_SCORE : isVault ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE}`
     : ` / ${isFoundry ? FOUNDRY_MAX_SCORE : isBeginnerLevel ? BEGINNER_MAX_SCORE : 300}`;
   scoreValue.textContent = String(state.score);
   document.getElementById("fire-label").textContent = isBeginnerLevel
     ? state.finished ? "Targets connected" : "Lock target"
     : isThermalLevel
       ? state.completed >= route.anchors.length
-        ? isVault ? "Vault route built" : "Viaducts built"
+        ? isGrand ? "Golden route built" : isVault ? "Vault route built" : "Viaducts built"
         : state.completed % 2 === 0 ? "Lock anchor" : "Build viaduct"
       : "Fire vessel";
   document.querySelector(".fire-icon").textContent = isBeginnerLevel || isThermalLevel ? "⌖" : "✳";
   beginnerObjective.hidden = !isBeginnerLevel;
   foundryObjective.hidden = !isFoundry;
-  bridgeObjective.hidden = !isThermalLevel || isVault;
-  vaultObjective.hidden = !isVault;
+  bridgeObjective.hidden = !isThermalLevel || isVault || isGrand;
+  vaultObjective.hidden = !isVault && !isGrand;
   alignmentFeedback.hidden = false;
   scoutControls.hidden = !isThermalLevel || state.won;
   thermalPanel.hidden = !isThermalLevel;
@@ -868,7 +938,8 @@ function updateHud() {
   if (isThermalLevel) {
     for (let index = 0; index < route.anchors.length; index += 1) {
       const anchor = route.anchors[index];
-      const item = document.getElementById(`${isVault ? "vault" : "bridge"}-anchor-${anchor.id}`);
+      const objectivePrefix = isVault || isGrand ? "vault" : "bridge";
+      const item = document.getElementById(`${objectivePrefix}-anchor-${anchor.id}`);
       const connected = index < state.completed;
       const active = index === state.completed && !state.finished;
       const alignment = active ? getCrackedAlignment() : null;
@@ -889,13 +960,19 @@ function updateHud() {
       ? "Both viaducts are complete. Guide the scout to the kiln gate with A / D or the arrow buttons."
       : "Aim with the slider or ← / → and wait for the green ALIGNED signal. Lock A → B and C → D to build each span; unsupported chasms block the scout.";
   vaultInstructions.textContent = state.won
-    ? "All six anchors are locked and the scout has escaped the cobalt vault."
+    ? isGrand
+      ? "All six golden nodes are linked and the kiln scout has reached the Grand Kiln crown."
+      : "All six anchors are locked and the scout has escaped the cobalt vault."
     : state.completed >= VAULT_ANCHORS.length
-      ? "All three viaducts are complete. Guide the scout to the exit before the vault collapses."
-      : "Lock A → B, C → D, and E → F in order. The vault collapses faster than the Cracked Chamber, so move quickly.";
+      ? isGrand
+        ? "All three golden viaducts are complete. Guide the scout to the crown before the Grand Kiln erupts."
+        : "All three viaducts are complete. Guide the scout to the exit before the vault collapses."
+      : isGrand
+        ? "Link A → B, C → D, and E → F across the three deep gulfs. The Grand Kiln erupts after 72 seconds."
+        : "Lock A → B, C → D, and E → F in order. The vault collapses faster than the Cracked Chamber, so move quickly.";
   let scoutPosition = "ON PLATFORM 1";
   if (state.won) {
-    scoutPosition = "AT KILN EXIT";
+    scoutPosition = isGrand ? "AT GRAND CROWN" : "AT KILN EXIT";
   } else if (isThermalLevel) {
     const spanIndex = route.spans.findIndex((span) => state.scoutX >= span.from.x && state.scoutX <= span.to.x);
     if (spanIndex >= 0) {
@@ -913,7 +990,9 @@ function updateHud() {
     : isBeginnerLevel
       ? "Aim within 6° of the glowing node"
       : isThermalLevel
-        ? isVault ? "Three spans · six anchors · timed exit" : "Aim at A → B, then C → D"
+        ? isGrand
+          ? "Three golden spans · six nodes · crown escape"
+          : isVault ? "Three spans · six anchors · timed exit" : "Aim at A → B, then C → D"
         : "All vessels fired";
   heatBand.style.left = vessel ? `${((vessel.minHeat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "100%";
   heatBand.style.width = vessel ? `${((vessel.maxHeat - vessel.minHeat) / (HEAT_MAX - HEAT_MIN)) * 100}%` : "0";
@@ -930,20 +1009,24 @@ function updateHud() {
   thermalMeter.setAttribute("aria-valuetext", `${crackPercent}% spread toward the critical supports`);
   thermalPanel.classList.toggle("is-warning", crackWarning);
   thermalPanel.classList.toggle("is-critical", state.failed);
-  thermalStatus.textContent = `STAGE ${thermalStage.label} · ${state.failed ? (isVault ? "COLLAPSED" : "BREACHED") : state.won ? "SAFE" : crackWarning ? "WARNING" : "STABLE"}`;
-  document.getElementById("thermal-title").textContent = isVault ? "VAULT COLLAPSE" : "THERMAL CRACKS";
-  thermalMeter.setAttribute("aria-label", isVault ? "Cobalt vault collapse progress" : "Thermal crack spread toward critical supports");
+  thermalStatus.textContent = `STAGE ${thermalStage.label} · ${state.failed ? (isGrand ? "ERUPTED" : isVault ? "COLLAPSED" : "BREACHED") : state.won ? "SAFE" : crackWarning ? "WARNING" : "STABLE"}`;
+  document.getElementById("thermal-title").textContent = isGrand ? "KILN ERUPTION" : isVault ? "VAULT COLLAPSE" : "THERMAL CRACKS";
+  thermalMeter.setAttribute("aria-label", isGrand ? "Grand Kiln eruption progress" : isVault ? "Cobalt vault collapse progress" : "Thermal crack spread toward critical supports");
   thermalHint.textContent = state.failed
-    ? isVault
-      ? "The cobalt vault collapsed before the scout escaped. Retry and lock each anchor more quickly."
-      : "The cracks reached a critical chamber support. Restart Level 2 and build the viaducts sooner."
+    ? isGrand
+      ? "The Grand Kiln erupted before the scout reached the crown. Retry and link the golden spans faster."
+      : isVault
+        ? "The cobalt vault collapsed before the scout escaped. Retry and lock each anchor more quickly."
+        : "The cracks reached a critical chamber support. Restart Level 2 and build the viaducts sooner."
     : state.won
-      ? isVault
-        ? "The scout escaped with all three viaducts intact."
-        : "The kiln scout reached the exit before the cracks reached critical areas."
+      ? isGrand
+        ? "The scout has reached the crown with all three golden viaducts intact."
+        : isVault
+          ? "The scout escaped with all three viaducts intact."
+          : "The kiln scout reached the exit before the cracks reached critical areas."
       : crackWarning
-        ? `Warning: Stage III spread is accelerating ×${thermalStage.rate.toFixed(2)}. Reach the exit now.`
-        : `Stage ${thermalStage.label} · collapse speed ×${thermalStage.rate.toFixed(2)}. Build the route and reach the exit before breach.`;
+        ? `Warning: Stage III spread is accelerating ×${thermalStage.rate.toFixed(2)}. ${isGrand ? "Reach the crown" : "Reach the exit"} now.`
+        : `Stage ${thermalStage.label} · collapse speed ×${thermalStage.rate.toFixed(2)}. Build the route and ${isGrand ? "reach the crown" : "reach the exit"} before breach.`;
   updateAlignmentFeedback();
   updateLevelResult();
   fireButton.disabled = state.finished;
@@ -1068,6 +1151,7 @@ function lockRouteAnchor() {
   }
 
   let spanBonus = 0;
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   if (state.completed % 2 === 1) {
     const startAnchor = route.anchors[state.completed - 1];
@@ -1077,28 +1161,34 @@ function lockRouteAnchor() {
       return;
     }
     route.spans.push({ from: startAnchor, to: anchor });
-    spanBonus = isVault ? VAULT_VIADUCT_SCORE : VIADUCT_SCORE;
+    spanBonus = isGrand
+      ? GRAND_KILN_VIADUCT_SCORE
+      : isVault ? VAULT_VIADUCT_SCORE : VIADUCT_SCORE;
   }
 
-  const anchorPoints = isVault
-    ? Math.max(60, Math.round(VAULT_ANCHOR_SCORE - alignment.errorDegrees * 100))
-    : Math.max(80, Math.round(ANCHOR_SCORE - alignment.errorDegrees * 100));
+  const anchorPoints = isGrand
+    ? Math.max(100, Math.round(GRAND_KILN_ANCHOR_SCORE - alignment.errorDegrees * 100))
+    : isVault
+      ? Math.max(60, Math.round(VAULT_ANCHOR_SCORE - alignment.errorDegrees * 100))
+      : Math.max(80, Math.round(ANCHOR_SCORE - alignment.errorDegrees * 100));
   state.score += anchorPoints + spanBonus;
   const lockedId = anchor.id;
   state.completed += 1;
   playUiSound(620, 0.18);
   if (state.completed >= route.anchors.length) {
-    setMessage(isVault
-      ? `All three cobalt viaducts built! +${anchorPoints + spanBonus} points. Guide the scout to the exit before collapse.`
-      : `Both viaducts built! +${anchorPoints + spanBonus} points. Guide the scout to the exit.`);
+    setMessage(isGrand
+      ? `The three golden viaducts are complete! +${anchorPoints + spanBonus} points. Guide the scout to the crown before eruption.`
+      : isVault
+        ? `All three cobalt viaducts built! +${anchorPoints + spanBonus} points. Guide the scout to the exit before collapse.`
+        : `Both viaducts built! +${anchorPoints + spanBonus} points. Guide the scout to the exit.`);
   } else if (state.completed % 2 === 1) {
     const nextAnchor = route.anchors[state.completed];
     const spanNumber = Math.ceil(state.completed / 2);
-    setMessage(`Anchor ${lockedId} locked! +${anchorPoints} points. Aim at ${nextAnchor.id} to build ${isVault ? "cobalt viaduct" : "viaduct"} ${spanNumber}.`);
+    setMessage(`Anchor ${lockedId} locked! +${anchorPoints} points. Aim at ${nextAnchor.id} to build ${isGrand ? "golden viaduct" : isVault ? "cobalt viaduct" : "viaduct"} ${spanNumber}.`);
   } else {
     const spanNumber = state.completed / 2;
     const nextAnchor = route.anchors[state.completed];
-    setMessage(`${isVault ? "Cobalt viaduct" : "Viaduct"} ${spanNumber} built! +${anchorPoints + spanBonus} points. Aim at ${nextAnchor.id} for the next span.`);
+    setMessage(`${isGrand ? "Golden viaduct" : isVault ? "Cobalt viaduct" : "Viaduct"} ${spanNumber} built! +${anchorPoints + spanBonus} points. Aim at ${nextAnchor.id} for the next span.`);
   }
   updateHud();
 }
@@ -1147,18 +1237,25 @@ function moveKilnScout(direction) {
     state.finished = true;
     state.won = true;
     state.victoryElapsed = 0;
+    const isGrand = isGrandKilnLevel();
     const isVault = isVaultLevel();
-    state.timeBonus = isVault
-      ? Math.min(VAULT_MAX_TIME_BONUS, Math.max(0, Math.floor((VAULT_CRITICAL_TIME - state.crackElapsed) * VAULT_TIME_SCORE)))
-      : Math.max(0, Math.round((THERMAL_CRITICAL_TIME - state.crackElapsed) * THERMAL_TIME_SCORE));
+    state.timeBonus = isGrand
+      ? Math.min(GRAND_KILN_MAX_TIME_BONUS, Math.max(0, Math.floor((GRAND_KILN_CRITICAL_TIME - state.crackElapsed) * GRAND_KILN_TIME_SCORE)))
+      : isVault
+        ? Math.min(VAULT_MAX_TIME_BONUS, Math.max(0, Math.floor((VAULT_CRITICAL_TIME - state.crackElapsed) * VAULT_TIME_SCORE)))
+        : Math.max(0, Math.round((THERMAL_CRITICAL_TIME - state.crackElapsed) * THERMAL_TIME_SCORE));
     state.score += state.timeBonus;
     const completedLevel = state.selectedLevel + 1;
     if (!completedLevels.includes(completedLevel)) completedLevels.push(completedLevel);
-    unlockedLevel = Math.max(unlockedLevel, completedLevel + 1);
+    unlockedLevel = Math.min(LEVELS.length, Math.max(unlockedLevel, completedLevel + 1));
     saveLevelProgress();
     playUiSound(760, 0.25);
-    const scoreLimit = isVault ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE;
-    setMessage(`The kiln scout reached the exit! Score ${state.score} / ${scoreLimit} (+${state.timeBonus} time bonus). Level ${completedLevel + 1} unlocked.`);
+    const scoreLimit = isGrand
+      ? GRAND_KILN_MAX_SCORE
+      : isVault ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE;
+    setMessage(isGrand
+      ? `The kiln scout reached the Grand Kiln crown! Score ${state.score} / ${scoreLimit} (+${state.timeBonus} time bonus). Every chamber is complete.`
+      : `The kiln scout reached the exit! Score ${state.score} / ${scoreLimit} (+${state.timeBonus} time bonus). Level ${completedLevel + 1} unlocked.`);
   } else {
     playUiSound(340, 0.05);
     setMessage("Scout moved safely across the ceramic path. Keep to the platforms and completed viaducts.");
@@ -1219,7 +1316,7 @@ function fireVessel() {
           : `Level ${completedLevel} complete — ${LEVELS[completedLevel].name} unlocked.`);
       } else {
         saveLevelProgress();
-        setMessage("The Celadon Crown is yours — every chamber is complete.");
+        setMessage("The Grand Kiln is yours — every chamber is complete.");
       }
     } else {
       const next = activeVessel();
@@ -1272,9 +1369,11 @@ function restartGame() {
   setMessage(isBeginnerLevel
     ? `Alignment puzzle: connect A → B → C → D with clear laser paths. Aim within ${BEGINNER_AIM_TOLERANCE}° and avoid every masonry obstacle.`
     : isRouteLevel
-      ? isVaultLevel()
-        ? "Cobalt Crossing: lock A → B, C → D, and E → F, then guide the scout to the exit before the vault collapses. Fine aim earns more points."
-        : "Cracked Chamber: aim at A → B, then C → D, and wait for the green ALIGNED signal before locking each point. Move the scout with A / D or the arrow buttons; reach the exit before the cracks spread."
+      ? isGrandKilnLevel()
+        ? "Grand Kiln: link six golden nodes across three deep chasms, then guide the scout to the crown before the eruption."
+        : isVaultLevel()
+          ? "Cobalt Crossing: lock A → B, C → D, and E → F, then guide the scout to the exit before the vault collapses. Fine aim earns more points."
+          : "Cracked Chamber: aim at A → B, then C → D, and wait for the green ALIGNED signal before locking each point. Move the scout with A / D or the arrow buttons; reach the exit before the cracks spread."
       : isFoundryLevel()
         ? "Pendulum Foundry: fire five vessels within 3° using the correct glaze and heat. Wait for moving gates to clear the laser path and score up to 1,000 points."
         : "Set the sight, choose a glaze, and fire when the kiln is ready.");
@@ -1886,6 +1985,7 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   const originY = 480;
   const aimX = targetX(state.angle);
   const bridgeAlignment = isLaserRouteLevel() && isLaser ? getCrackedAlignment() : null;
+  const grandKiln = isGrandKilnLevel();
   const bridgeAligned = bridgeAlignment?.aligned || false;
   const bridgeNear = bridgeAlignment && bridgeAlignment.horizontalError <= 24;
   const beginnerTarget = state.selectedLevel === 0 && isLaser ? BEGINNER_TARGETS[state.completed] : null;
@@ -1899,11 +1999,17 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   const pulse = 0.82 + Math.sin(state.elapsed * 8) * 0.18;
   const beam = ctx.createLinearGradient(originX, originY - 38, aimX, aimY);
   if (bridgeAlignment) {
-    const tone = bridgeAligned
-      ? ["rgba(185, 241, 150, 0.12)", "rgba(190, 245, 153, 0.82)", "rgba(231, 255, 205, 0.98)"]
-      : bridgeNear
-        ? ["rgba(255, 174, 84, 0.12)", "rgba(255, 177, 82, 0.78)", "rgba(255, 224, 159, 0.98)"]
-        : ["rgba(251, 102, 67, 0.1)", "rgba(255, 116, 72, 0.7)", "rgba(255, 194, 139, 0.96)"];
+    const tone = grandKiln
+      ? bridgeAligned
+        ? ["rgba(255, 195, 66, 0.12)", "rgba(255, 209, 94, 0.88)", "rgba(255, 245, 185, 0.98)"]
+        : bridgeNear
+          ? ["rgba(255, 174, 84, 0.12)", "rgba(255, 177, 82, 0.78)", "rgba(255, 224, 159, 0.98)"]
+          : ["rgba(251, 102, 67, 0.1)", "rgba(255, 116, 72, 0.7)", "rgba(255, 194, 139, 0.96)"]
+      : bridgeAligned
+        ? ["rgba(185, 241, 150, 0.12)", "rgba(190, 245, 153, 0.82)", "rgba(231, 255, 205, 0.98)"]
+        : bridgeNear
+          ? ["rgba(255, 174, 84, 0.12)", "rgba(255, 177, 82, 0.78)", "rgba(255, 224, 159, 0.98)"]
+          : ["rgba(251, 102, 67, 0.1)", "rgba(255, 116, 72, 0.7)", "rgba(255, 194, 139, 0.96)"];
     beam.addColorStop(0, tone[0]);
     beam.addColorStop(0.65, tone[1]);
     beam.addColorStop(1, tone[2]);
@@ -1931,7 +2037,9 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.strokeStyle = beam;
   ctx.lineWidth = isLaser ? 2.5 : 1.5;
   if (isLaser) {
-    ctx.shadowColor = beginnerBlocked || foundryBlocked ? "#ff7652" : scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
+    ctx.shadowColor = beginnerBlocked || foundryBlocked
+      ? "#ff7652"
+      : grandKiln && scopeAligned ? "#ffdb70" : scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
     ctx.shadowBlur = bridgeAlignment || beginnerTarget ? (scopeAligned ? 22 : scopeNear ? 17 : 12) * pulse : 12;
   } else {
     ctx.setLineDash([6, 6]);
@@ -1946,9 +2054,9 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.strokeStyle = foundryBlocked
     ? "rgba(255, 130, 103, 0.96)"
     : bridgeAlignment || beginnerTarget
-    ? scopeAligned
-      ? "rgba(211, 255, 181, 0.95)"
-      : scopeNear ? "rgba(255, 219, 158, 0.92)" : "rgba(255, 190, 150, 0.82)"
+    ? grandKiln
+      ? scopeAligned ? "rgba(255, 237, 159, 0.98)" : scopeNear ? "rgba(255, 219, 158, 0.92)" : "rgba(255, 190, 150, 0.82)"
+      : scopeAligned ? "rgba(211, 255, 181, 0.95)" : scopeNear ? "rgba(255, 219, 158, 0.92)" : "rgba(255, 190, 150, 0.82)"
     : "rgba(255, 222, 157, 0.78)";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -2023,6 +2131,7 @@ function drawPartialCrack(points, reveal) {
 
 function drawThermalCracks() {
   const ctx = context;
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   const progress = Math.min(1, state.crackElapsed / routeCriticalTime());
   const warning = state.crackElapsed >= routeWarningTime();
@@ -2043,17 +2152,23 @@ function drawThermalCracks() {
 
     ctx.strokeStyle = "rgba(55, 17, 8, 0.9)";
     ctx.lineWidth = 6;
-    ctx.shadowColor = isVault ? "#458ad1" : "#e24b20";
+    ctx.shadowColor = isGrand ? "#f5a928" : isVault ? "#458ad1" : "#e24b20";
     ctx.shadowBlur = warning ? 7 + pulse * 8 : 3 + progress * 5;
     drawPartialCrack(crack.points, reveal);
 
-    ctx.strokeStyle = isVault
-      ? warning ? `rgba(91, 177, 255, ${0.72 + pulse * 0.25})` : `rgba(84, 150, 224, ${0.4 + progress * 0.4})`
-      : warning
-        ? `rgba(255, ${Math.round(104 + pulse * 74)}, 56, ${0.72 + pulse * 0.25})`
-        : `rgba(255, ${Math.round(119 + progress * 72)}, 83, ${0.4 + progress * 0.4})`;
+    ctx.strokeStyle = isGrand
+      ? warning
+        ? `rgba(255, ${Math.round(198 + pulse * 42)}, 73, ${0.78 + pulse * 0.2})`
+        : `rgba(255, ${Math.round(164 + progress * 62)}, 55, ${0.45 + progress * 0.45})`
+      : isVault
+        ? warning ? `rgba(91, 177, 255, ${0.72 + pulse * 0.25})` : `rgba(84, 150, 224, ${0.4 + progress * 0.4})`
+        : warning
+          ? `rgba(255, ${Math.round(104 + pulse * 74)}, 56, ${0.72 + pulse * 0.25})`
+          : `rgba(255, ${Math.round(119 + progress * 72)}, 83, ${0.4 + progress * 0.4})`;
     ctx.lineWidth = warning ? 2 + pulse * 0.8 : 1.6;
-    ctx.shadowColor = isVault ? warning ? "#4ca9ff" : "#528bd0" : warning ? "#ff5425" : "#f07835";
+    ctx.shadowColor = isGrand
+      ? warning ? "#ffd34f" : "#efaa37"
+      : isVault ? warning ? "#4ca9ff" : "#528bd0" : warning ? "#ff5425" : "#f07835";
     ctx.shadowBlur = warning ? 10 + pulse * 10 : 4 + progress * 7;
     drawPartialCrack(crack.points, reveal);
   }
@@ -2062,20 +2177,30 @@ function drawThermalCracks() {
 
 function drawThermalCriticalAreas() {
   const ctx = context;
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   const warning = state.crackElapsed >= routeWarningTime();
   const pulse = 0.58 + Math.sin(state.crackElapsed * 7) * 0.3;
-  const areas = isVault
-    ? VAULT_CHASMS.map((chasm, index) => ({ x: chasm.x + chasm.width / 2, y: 475, label: `GAP 0${index + 1}` }))
+  const chasms = isGrand ? GRAND_KILN_CHASMS : isVault ? VAULT_CHASMS : null;
+  const areas = chasms
+    ? chasms.map((chasm, index) => ({
+      x: chasm.x + chasm.width / 2,
+      y: Math.min(500, chasm.top + 105),
+      label: `${isGrand ? "GULF" : "GAP"} 0${index + 1}`
+    }))
     : THERMAL_CRITICAL_AREAS;
 
   for (const area of areas) {
     ctx.save();
     ctx.strokeStyle = warning
-      ? isVault ? `rgba(94, 177, 255, ${0.48 + pulse * 0.45})` : `rgba(255, 104, 49, ${0.48 + pulse * 0.45})`
+      ? isGrand
+        ? `rgba(255, 204, 72, ${0.56 + pulse * 0.4})`
+        : isVault ? `rgba(94, 177, 255, ${0.48 + pulse * 0.45})` : `rgba(255, 104, 49, ${0.48 + pulse * 0.45})`
       : "rgba(238, 195, 142, 0.19)";
     ctx.fillStyle = warning
-      ? isVault ? `rgba(45, 122, 214, ${0.12 + pulse * 0.08})` : `rgba(235, 87, 39, ${0.12 + pulse * 0.08})`
+      ? isGrand
+        ? `rgba(227, 151, 34, ${0.15 + pulse * 0.1})`
+        : isVault ? `rgba(45, 122, 214, ${0.12 + pulse * 0.08})` : `rgba(235, 87, 39, ${0.12 + pulse * 0.08})`
       : "rgba(238, 195, 142, 0.035)";
     ctx.lineWidth = warning ? 1.5 : 1;
     ctx.setLineDash([3, 4]);
@@ -2085,9 +2210,11 @@ function drawThermalCriticalAreas() {
     ctx.stroke();
     ctx.setLineDash([]);
     if (warning) {
-      ctx.fillStyle = isVault
-        ? `rgba(161, 210, 255, ${0.7 + pulse * 0.25})`
-        : `rgba(255, 183, 126, ${0.7 + pulse * 0.25})`;
+      ctx.fillStyle = isGrand
+        ? `rgba(255, 229, 139, ${0.75 + pulse * 0.2})`
+        : isVault
+          ? `rgba(161, 210, 255, ${0.7 + pulse * 0.25})`
+          : `rgba(255, 183, 126, ${0.7 + pulse * 0.25})`;
       ctx.font = "8px monospace";
       ctx.textAlign = "center";
       ctx.fillText(area.label, area.x, area.y - 17);
@@ -2099,18 +2226,19 @@ function drawThermalCriticalAreas() {
 
 function drawCrackedChamberBackground() {
   const ctx = context;
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   const backdrop = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  backdrop.addColorStop(0, isVault ? "#111a29" : "#1a1922");
-  backdrop.addColorStop(0.52, isVault ? "#1d2b42" : "#302129");
-  backdrop.addColorStop(1, isVault ? "#111722" : "#1a171b");
+  backdrop.addColorStop(0, isGrand ? "#20150c" : isVault ? "#111a29" : "#1a1922");
+  backdrop.addColorStop(0.52, isGrand ? "#3d2810" : isVault ? "#1d2b42" : "#302129");
+  backdrop.addColorStop(1, isGrand ? "#100d0b" : isVault ? "#111722" : "#1a171b");
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   const kilnGlow = ctx.createRadialGradient(515, 390, 14, 515, 390, 480);
-  kilnGlow.addColorStop(0, isVault ? "rgba(55, 142, 227, 0.2)" : "rgba(224, 88, 42, 0.18)");
-  kilnGlow.addColorStop(0.48, isVault ? "rgba(46, 91, 158, 0.13)" : "rgba(151, 59, 39, 0.11)");
-  kilnGlow.addColorStop(1, isVault ? "rgba(46, 91, 158, 0)" : "rgba(151, 59, 39, 0)");
+  kilnGlow.addColorStop(0, isGrand ? "rgba(255, 190, 53, 0.28)" : isVault ? "rgba(55, 142, 227, 0.2)" : "rgba(224, 88, 42, 0.18)");
+  kilnGlow.addColorStop(0.48, isGrand ? "rgba(174, 105, 24, 0.18)" : isVault ? "rgba(46, 91, 158, 0.13)" : "rgba(151, 59, 39, 0.11)");
+  kilnGlow.addColorStop(1, isGrand ? "rgba(174, 105, 24, 0)" : isVault ? "rgba(46, 91, 158, 0)" : "rgba(151, 59, 39, 0)");
   ctx.fillStyle = kilnGlow;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -2125,14 +2253,20 @@ function drawCrackedChamberBackground() {
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = isVault ? "rgba(131, 175, 221, 0.16)" : "rgba(183, 133, 119, 0.14)";
+  const crownGlow = ctx.createRadialGradient(480, 208, 8, 480, 208, 175);
+  crownGlow.addColorStop(0, isGrand ? "rgba(255, 220, 126, 0.18)" : "rgba(255, 220, 126, 0)");
+  crownGlow.addColorStop(1, "rgba(255, 220, 126, 0)");
+  ctx.fillStyle = crownGlow;
+  ctx.fillRect(250, 28, 460, 360);
+
+  ctx.strokeStyle = isGrand ? "rgba(255, 218, 126, 0.27)" : isVault ? "rgba(131, 175, 221, 0.16)" : "rgba(183, 133, 119, 0.14)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(32, 326);
   ctx.quadraticCurveTo(115, 117, 480, 98);
   ctx.quadraticCurveTo(846, 117, 928, 326);
   ctx.stroke();
-  ctx.strokeStyle = isVault ? "rgba(87, 148, 214, 0.14)" : "rgba(226, 106, 57, 0.11)";
+  ctx.strokeStyle = isGrand ? "rgba(255, 184, 67, 0.24)" : isVault ? "rgba(87, 148, 214, 0.14)" : "rgba(226, 106, 57, 0.11)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(65, 349);
@@ -2142,41 +2276,41 @@ function drawCrackedChamberBackground() {
 
   for (let column = 0; column < 8; column += 1) {
     const x = 70 + column * 118;
-    ctx.strokeStyle = isVault ? "rgba(155, 190, 228, 0.08)" : "rgba(204, 157, 145, 0.07)";
+    ctx.strokeStyle = isGrand ? "rgba(255, 206, 110, 0.1)" : isVault ? "rgba(155, 190, 228, 0.08)" : "rgba(204, 157, 145, 0.07)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, 104 + (column % 2) * 13);
     ctx.lineTo(x + 24, 311);
     ctx.stroke();
-    ctx.fillStyle = isVault ? "rgba(88, 143, 203, 0.1)" : "rgba(225, 144, 102, 0.07)";
+    ctx.fillStyle = isGrand ? "rgba(209, 146, 50, 0.13)" : isVault ? "rgba(88, 143, 203, 0.1)" : "rgba(225, 144, 102, 0.07)";
     ctx.fillRect(x - 5, 176, 34, 3);
   }
 
   ctx.fillStyle = "#29242a";
   ctx.fillRect(0, 419, WIDTH, 121);
   const floorGlow = ctx.createLinearGradient(0, 419, 0, 540);
-  floorGlow.addColorStop(0, isVault ? "rgba(50, 124, 208, 0.18)" : "rgba(205, 88, 48, 0.14)");
+  floorGlow.addColorStop(0, isGrand ? "rgba(255, 175, 38, 0.2)" : isVault ? "rgba(50, 124, 208, 0.18)" : "rgba(205, 88, 48, 0.14)");
   floorGlow.addColorStop(1, "rgba(205, 88, 48, 0)");
   ctx.fillStyle = floorGlow;
   ctx.fillRect(0, 419, WIDTH, 121);
   ctx.fillStyle = "rgba(10, 9, 12, 0.38)";
   ctx.fillRect(0, 419, WIDTH, 5);
 
-  ctx.fillStyle = isVault ? "rgba(193, 215, 241, 0.64)" : "rgba(224, 193, 184, 0.58)";
+  ctx.fillStyle = isGrand ? "rgba(255, 224, 157, 0.76)" : isVault ? "rgba(193, 215, 241, 0.64)" : "rgba(224, 193, 184, 0.58)";
   ctx.font = "10px monospace";
-  ctx.fillText(isVault ? "KILN 03  /  COBALT CROSSING" : "KILN 02  /  CRACKED CHAMBER", 24, 29);
-  ctx.fillStyle = isVault ? "rgba(112, 183, 255, 0.72)" : "rgba(243, 145, 91, 0.62)";
+  ctx.fillText(isGrand ? "KILN 06  /  THE GRAND KILN" : isVault ? "KILN 03  /  COBALT CROSSING" : "KILN 02  /  CRACKED CHAMBER", 24, 29);
+  ctx.fillStyle = isGrand ? "rgba(255, 204, 89, 0.86)" : isVault ? "rgba(112, 183, 255, 0.72)" : "rgba(243, 145, 91, 0.62)";
   ctx.textAlign = "right";
-  ctx.fillText(isVault ? "COBALT VIADUCTS  ·  COLLAPSE WATCH" : "LASER VIADUCT  ·  THERMAL WATCH", WIDTH - 24, 29);
+  ctx.fillText(isGrand ? "GOLDEN CROWN SPANS  ·  ERUPTION WATCH" : isVault ? "COBALT VIADUCTS  ·  COLLAPSE WATCH" : "LASER VIADUCT  ·  THERMAL WATCH", WIDTH - 24, 29);
   ctx.textAlign = "left";
 }
 
-function drawChasm(chasm, index, isVault = false) {
+function drawChasm(chasm, index, isVault = false, isGrand = false) {
   const ctx = context;
   const gradient = ctx.createLinearGradient(0, chasm.top, 0, HEIGHT);
-  gradient.addColorStop(0, isVault ? "#0e1520" : "#100f15");
-  gradient.addColorStop(0.55, isVault ? "#131d2b" : "#171319");
-  gradient.addColorStop(1, isVault ? "#182d4b" : "#4c1d17");
+  gradient.addColorStop(0, isGrand ? "#130e08" : isVault ? "#0e1520" : "#100f15");
+  gradient.addColorStop(0.55, isGrand ? "#231707" : isVault ? "#131d2b" : "#171319");
+  gradient.addColorStop(1, isGrand ? "#9b5715" : isVault ? "#182d4b" : "#4c1d17");
   ctx.fillStyle = gradient;
   ctx.fillRect(chasm.x, chasm.top, chasm.width, HEIGHT - chasm.top);
 
@@ -2188,14 +2322,14 @@ function drawChasm(chasm, index, isVault = false) {
     524,
     chasm.width * 0.76
   );
-  fire.addColorStop(0, isVault ? "rgba(97, 181, 255, 0.68)" : "rgba(255, 143, 59, 0.72)");
-  fire.addColorStop(0.22, isVault ? "rgba(42, 105, 204, 0.45)" : "rgba(231, 74, 35, 0.48)");
-  fire.addColorStop(1, isVault ? "rgba(42, 105, 204, 0)" : "rgba(231, 74, 35, 0)");
+  fire.addColorStop(0, isGrand ? "rgba(255, 225, 112, 0.82)" : isVault ? "rgba(97, 181, 255, 0.68)" : "rgba(255, 143, 59, 0.72)");
+  fire.addColorStop(0.22, isGrand ? "rgba(236, 145, 30, 0.62)" : isVault ? "rgba(42, 105, 204, 0.45)" : "rgba(231, 74, 35, 0.48)");
+  fire.addColorStop(1, isGrand ? "rgba(236, 145, 30, 0)" : isVault ? "rgba(42, 105, 204, 0)" : "rgba(231, 74, 35, 0)");
   ctx.fillStyle = fire;
   ctx.fillRect(chasm.x - 12, 470, chasm.width + 24, 70);
 
-  ctx.strokeStyle = isVault ? "rgba(104, 189, 255, 0.7)" : "rgba(255, 139, 73, 0.64)";
-  ctx.shadowColor = isVault ? "#448df0" : "#e9562e";
+  ctx.strokeStyle = isGrand ? "rgba(255, 221, 110, 0.92)" : isVault ? "rgba(104, 189, 255, 0.7)" : "rgba(255, 139, 73, 0.64)";
+  ctx.shadowColor = isGrand ? "#ffc43d" : isVault ? "#448df0" : "#e9562e";
   ctx.shadowBlur = 10;
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -2203,33 +2337,33 @@ function drawChasm(chasm, index, isVault = false) {
   ctx.lineTo(chasm.x + chasm.width, chasm.top + 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
-  ctx.fillStyle = isVault ? "rgba(161, 210, 255, 0.54)" : "rgba(251, 157, 95, 0.44)";
+  ctx.fillStyle = isGrand ? "rgba(255, 226, 146, 0.72)" : isVault ? "rgba(161, 210, 255, 0.54)" : "rgba(251, 157, 95, 0.44)";
   ctx.font = "7px monospace";
   ctx.textAlign = "center";
-  ctx.fillText(`CHASM 0${index + 1}`, chasm.x + chasm.width / 2, 450);
+  ctx.fillText(`${isGrand ? "GOLDEN GULF" : "CHASM"} 0${index + 1}`, chasm.x + chasm.width / 2, 450);
   ctx.textAlign = "left";
 }
 
-function drawCeramicPlatforms(platforms, isVault = false) {
+function drawCeramicPlatforms(platforms, isVault = false, isGrand = false) {
   const ctx = context;
   platforms.forEach((platform, index) => {
     const shadow = ctx.createLinearGradient(0, platform.y, 0, platform.y + platform.height + 16);
-    shadow.addColorStop(0, "rgba(255, 118, 58, 0.2)");
+    shadow.addColorStop(0, isGrand ? "rgba(255, 191, 55, 0.28)" : "rgba(255, 118, 58, 0.2)");
     shadow.addColorStop(1, "rgba(255, 118, 58, 0)");
     ctx.fillStyle = shadow;
     ctx.fillRect(platform.x - 8, platform.y, platform.width + 16, platform.height + 17);
 
     const ceramic = ctx.createLinearGradient(platform.x, platform.y, platform.x, platform.y + platform.height);
-    ceramic.addColorStop(0, isVault ? "#b1bfce" : "#b9a59a");
-    ceramic.addColorStop(0.18, isVault ? "#697f9a" : "#776b70");
-    ceramic.addColorStop(1, isVault ? "#303d50" : "#3b343c");
+    ceramic.addColorStop(0, isGrand ? "#fff0a8" : isVault ? "#b1bfce" : "#b9a59a");
+    ceramic.addColorStop(0.18, isGrand ? "#d39b3d" : isVault ? "#697f9a" : "#776b70");
+    ceramic.addColorStop(1, isGrand ? "#604016" : isVault ? "#303d50" : "#3b343c");
     ctx.fillStyle = ceramic;
     roundedRect(ctx, platform.x, platform.y, platform.width, platform.height, 5);
     ctx.fill();
-    ctx.strokeStyle = isVault ? "rgba(196, 220, 247, 0.58)" : "rgba(234, 207, 183, 0.54)";
+    ctx.strokeStyle = isGrand ? "rgba(255, 235, 169, 0.82)" : isVault ? "rgba(196, 220, 247, 0.58)" : "rgba(234, 207, 183, 0.54)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = isVault ? "rgba(197, 224, 255, 0.55)" : "rgba(247, 224, 194, 0.48)";
+    ctx.fillStyle = isGrand ? "rgba(255, 247, 197, 0.8)" : isVault ? "rgba(197, 224, 255, 0.55)" : "rgba(247, 224, 194, 0.48)";
     roundedRect(ctx, platform.x + 4, platform.y + 3, platform.width - 8, 3, 1.5);
     ctx.fill();
     ctx.strokeStyle = "rgba(34, 26, 29, 0.42)";
@@ -2242,9 +2376,10 @@ function drawCeramicPlatforms(platforms, isVault = false) {
       ctx.stroke();
     }
 
-    ctx.strokeStyle = isVault
-      ? "rgba(115, 177, 238, 0.32)"
-      : index === 1 ? "rgba(242, 178, 117, 0.32)" : "rgba(222, 130, 90, 0.26)";
+    ctx.strokeStyle = isGrand
+      ? "rgba(255, 203, 83, 0.5)"
+      : isVault ? "rgba(115, 177, 238, 0.32)"
+        : index === 1 ? "rgba(242, 178, 117, 0.32)" : "rgba(222, 130, 90, 0.26)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(platform.x + platform.width * 0.55, platform.y + 8);
@@ -2257,6 +2392,7 @@ function drawCeramicPlatforms(platforms, isVault = false) {
 
 function drawViaductSpan(span, index) {
   const ctx = context;
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   const { from, to } = span;
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
@@ -2264,11 +2400,13 @@ function drawViaductSpan(span, index) {
   const pulse = 0.78 + Math.sin(state.elapsed * 5 + index) * 0.22;
   ctx.save();
   ctx.lineCap = "round";
-  ctx.shadowColor = isVault ? "#76baff" : "#ffc17a";
+  ctx.shadowColor = isGrand ? "#ffd45b" : isVault ? "#76baff" : "#ffc17a";
   ctx.shadowBlur = 17 + pulse * 8;
-  ctx.strokeStyle = isVault
-    ? `rgba(100, 177, 255, ${0.34 + pulse * 0.2})`
-    : `rgba(237, 129, 70, ${0.34 + pulse * 0.2})`;
+  ctx.strokeStyle = isGrand
+    ? `rgba(255, 191, 55, ${0.42 + pulse * 0.25})`
+    : isVault
+      ? `rgba(100, 177, 255, ${0.34 + pulse * 0.2})`
+      : `rgba(237, 129, 70, ${0.34 + pulse * 0.2})`;
   ctx.lineWidth = 17;
   ctx.beginPath();
   ctx.moveTo(from.x, from.y - 2);
@@ -2281,7 +2419,7 @@ function drawViaductSpan(span, index) {
   ctx.moveTo(from.x, from.y);
   ctx.lineTo(to.x, to.y);
   ctx.stroke();
-  ctx.strokeStyle = isVault ? "#79baff" : "#e4ad70";
+  ctx.strokeStyle = isGrand ? "#ffd45b" : isVault ? "#79baff" : "#e4ad70";
   ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(from.x, from.y - 1);
@@ -2302,9 +2440,11 @@ function drawViaductSpan(span, index) {
     ctx.save();
     ctx.translate(x, y - 1);
     ctx.rotate(angle);
-    ctx.fillStyle = isVault
-      ? plate % 2 === 0 ? "#8db7e3" : "#668db8"
-      : plate % 2 === 0 ? "#c79a6c" : "#b1815d";
+    ctx.fillStyle = isGrand
+      ? plate % 2 === 0 ? "#ffdf82" : "#c58a2c"
+      : isVault
+        ? plate % 2 === 0 ? "#8db7e3" : "#668db8"
+        : plate % 2 === 0 ? "#c79a6c" : "#b1815d";
     roundedRect(ctx, -5, -5, 10, 10, 1.5);
     ctx.fill();
     ctx.strokeStyle = "rgba(255, 224, 173, 0.68)";
@@ -2322,10 +2462,10 @@ function drawViaductSpan(span, index) {
   ctx.arc(sparkX, sparkY - 2, 2.4 + pulse, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.fillStyle = isVault ? "rgba(150, 203, 255, 0.82)" : "rgba(246, 202, 144, 0.75)";
+  ctx.fillStyle = isGrand ? "rgba(255, 221, 123, 0.95)" : isVault ? "rgba(150, 203, 255, 0.82)" : "rgba(246, 202, 144, 0.75)";
   ctx.font = "7px monospace";
   ctx.textAlign = "center";
-  ctx.fillText(`${isVault ? "COBALT" : "VIADUCT"} 0${index + 1}`, (from.x + to.x) / 2, (from.y + to.y) / 2 - 13);
+  ctx.fillText(`${isGrand ? "GOLDEN" : isVault ? "COBALT" : "VIADUCT"} 0${index + 1}`, (from.x + to.x) / 2, (from.y + to.y) / 2 - 13);
   ctx.textAlign = "left";
   ctx.restore();
 }
@@ -2340,14 +2480,23 @@ function drawViaductPreview() {
   const alignment = getCrackedAlignment();
   const pulse = 0.78 + Math.sin(state.elapsed * 9) * 0.22;
   const end = { x: targetX(state.angle), y: target.y };
+  const isGrand = isGrandKilnLevel();
   context.save();
   context.lineCap = "round";
   context.strokeStyle = alignment?.aligned
-    ? isVaultLevel() ? `rgba(182, 226, 255, ${0.82 + pulse * 0.18})` : `rgba(215, 255, 172, ${0.82 + pulse * 0.18})`
+    ? isGrand
+      ? `rgba(255, 229, 132, ${0.86 + pulse * 0.14})`
+      : isVaultLevel() ? `rgba(182, 226, 255, ${0.82 + pulse * 0.18})` : `rgba(215, 255, 172, ${0.82 + pulse * 0.18})`
     : alignment && alignment.horizontalError <= 24
-      ? isVaultLevel() ? `rgba(255, 209, 137, ${0.64 + pulse * 0.2})` : `rgba(255, 197, 116, ${0.64 + pulse * 0.2})`
-      : isVaultLevel() ? `rgba(97, 169, 239, ${0.45 + pulse * 0.2})` : `rgba(255, 133, 87, ${0.45 + pulse * 0.2})`;
-  context.shadowColor = alignment?.aligned ? (isVaultLevel() ? "#9dd2ff" : "#b9f08f") : (isVaultLevel() ? "#559de8" : "#f28a50");
+      ? isGrand
+        ? `rgba(255, 190, 81, ${0.7 + pulse * 0.2})`
+        : isVaultLevel() ? `rgba(255, 209, 137, ${0.64 + pulse * 0.2})` : `rgba(255, 197, 116, ${0.64 + pulse * 0.2})`
+      : isGrand
+        ? `rgba(217, 139, 43, ${0.5 + pulse * 0.2})`
+        : isVaultLevel() ? `rgba(97, 169, 239, ${0.45 + pulse * 0.2})` : `rgba(255, 133, 87, ${0.45 + pulse * 0.2})`;
+  context.shadowColor = alignment?.aligned
+    ? isGrand ? "#ffe27a" : isVaultLevel() ? "#9dd2ff" : "#b9f08f"
+    : isGrand ? "#d99938" : isVaultLevel() ? "#559de8" : "#f28a50";
   context.shadowBlur = alignment?.aligned ? 20 + pulse * 9 : 12 + pulse * 5;
   context.lineWidth = alignment?.aligned ? 4 : 2.5;
   if (!alignment?.aligned) context.setLineDash([7, 6]);
@@ -2362,7 +2511,7 @@ function drawViaductPreview() {
     const sparkX = from.x + (end.x - from.x) * sparkRatio;
     const sparkY = from.y + (end.y - from.y) * sparkRatio;
     context.fillStyle = "#fff3c2";
-    context.shadowColor = isVaultLevel() ? "#a5d9ff" : "#c8ff9b";
+    context.shadowColor = isGrand ? "#ffe27a" : isVaultLevel() ? "#a5d9ff" : "#c8ff9b";
     context.shadowBlur = 16;
     context.beginPath();
     context.arc(sparkX, sparkY, 3 + pulse, 0, Math.PI * 2);
@@ -2373,6 +2522,7 @@ function drawViaductPreview() {
 
 function drawCrackedAnchors() {
   const ctx = context;
+  const isGrand = isGrandKilnLevel();
   const { anchors } = getRouteGeometry();
   anchors.forEach((anchor, index) => {
     const connected = index < state.completed;
@@ -2380,29 +2530,35 @@ function drawCrackedAnchors() {
     const alignment = active ? getCrackedAlignment() : null;
     const aligned = alignment?.aligned || false;
     const pulse = 0.7 + Math.sin(state.elapsed * 3.4 + index) * 0.18;
-    const color = connected || aligned ? (isVaultLevel() ? "#9ccfff" : "#b9e99c") : (isVaultLevel() ? "#92b8e4" : "#ffd08b");
+    const color = connected || aligned
+      ? isGrand ? "#ffe48a" : isVaultLevel() ? "#9ccfff" : "#b9e99c"
+      : isGrand ? "#f5bf51" : isVaultLevel() ? "#92b8e4" : "#ffd08b";
     ctx.save();
     ctx.shadowColor = color;
     ctx.shadowBlur = active ? (aligned ? 28 : 17) * pulse : connected ? 10 : 4;
     ctx.fillStyle = connected || aligned
-      ? isVaultLevel() ? "rgba(67, 117, 168, 0.9)" : "rgba(102, 143, 91, 0.84)"
+      ? isGrand ? "rgba(173, 112, 28, 0.94)" : isVaultLevel() ? "rgba(67, 117, 168, 0.9)" : "rgba(102, 143, 91, 0.84)"
       : "rgba(39, 43, 55, 0.94)";
     ctx.strokeStyle = connected || aligned
-      ? isVaultLevel() ? "#b5ddff" : "#c6f0a8"
-      : isVaultLevel() ? `rgba(154, 204, 255, ${active ? pulse : 0.78})` : `rgba(255, 207, 137, ${active ? pulse : 0.78})`;
+      ? isGrand ? "#fff0a8" : isVaultLevel() ? "#b5ddff" : "#c6f0a8"
+      : isGrand
+        ? `rgba(255, 220, 111, ${active ? pulse : 0.82})`
+        : isVaultLevel() ? `rgba(154, 204, 255, ${active ? pulse : 0.78})` : `rgba(255, 207, 137, ${active ? pulse : 0.78})`;
     ctx.lineWidth = active ? aligned ? 2.5 : 2 : 1.5;
     ctx.beginPath();
     ctx.arc(anchor.x, anchor.y, active ? (aligned ? 15 : 12) + pulse : 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = connected || aligned ? (isVaultLevel() ? "#e0f2ff" : "#e4f2d3") : (isVaultLevel() ? "#d4e9ff" : "#ffe3b2");
+    ctx.fillStyle = connected || aligned
+      ? isGrand ? "#fff9dc" : isVaultLevel() ? "#e0f2ff" : "#e4f2d3"
+      : isGrand ? "#fff0bc" : isVaultLevel() ? "#d4e9ff" : "#ffe3b2";
     ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(connected ? "✓" : anchor.id, anchor.x, anchor.y);
     ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = isVaultLevel() ? "rgba(190, 219, 250, 0.86)" : "rgba(245, 220, 187, 0.82)";
+    ctx.fillStyle = isGrand ? "rgba(255, 229, 153, 0.95)" : isVaultLevel() ? "rgba(190, 219, 250, 0.86)" : "rgba(245, 220, 187, 0.82)";
     ctx.font = "7px monospace";
     ctx.fillText(`ANCHOR ${anchor.id}`, anchor.x, anchor.y - 21);
     ctx.restore();
@@ -2411,15 +2567,22 @@ function drawCrackedAnchors() {
 
 function drawKilnExit() {
   const ctx = context;
+  const isGrand = isGrandKilnLevel();
   const { platforms } = getRouteGeometry();
   const x = SCOUT_EXIT_X + 9;
   const baseY = platforms[platforms.length - 1].y;
   const pulse = 0.72 + Math.sin(state.elapsed * 3.2) * 0.2;
   ctx.save();
   ctx.strokeStyle = state.won
-    ? isVaultLevel() ? `rgba(187, 224, 255, ${pulse})` : `rgba(187, 224, 158, ${pulse})`
-    : isVaultLevel() ? `rgba(116, 188, 255, ${pulse})` : `rgba(238, 193, 126, ${pulse})`;
-  ctx.shadowColor = state.won ? (isVaultLevel() ? "#8ac6ff" : "#9cc77c") : (isVaultLevel() ? "#438be0" : "#ef9854");
+    ? isGrand
+      ? `rgba(255, 237, 165, ${pulse})`
+      : isVaultLevel() ? `rgba(187, 224, 255, ${pulse})` : `rgba(187, 224, 158, ${pulse})`
+    : isGrand
+      ? `rgba(255, 199, 73, ${pulse})`
+      : isVaultLevel() ? `rgba(116, 188, 255, ${pulse})` : `rgba(238, 193, 126, ${pulse})`;
+  ctx.shadowColor = state.won
+    ? isGrand ? "#fff0ad" : isVaultLevel() ? "#8ac6ff" : "#9cc77c"
+    : isGrand ? "#f4b52f" : isVaultLevel() ? "#438be0" : "#ef9854";
   ctx.shadowBlur = 14 * pulse;
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -2429,19 +2592,24 @@ function drawKilnExit() {
   ctx.lineTo(x + 21, baseY);
   ctx.stroke();
   ctx.fillStyle = state.won
-    ? isVaultLevel() ? "rgba(105, 169, 232, 0.18)" : "rgba(156, 199, 124, 0.15)"
-    : isVaultLevel() ? "rgba(52, 126, 209, 0.16)" : "rgba(229, 132, 72, 0.12)";
+    ? isGrand
+      ? "rgba(255, 213, 92, 0.22)"
+      : isVaultLevel() ? "rgba(105, 169, 232, 0.18)" : "rgba(156, 199, 124, 0.15)"
+    : isGrand
+      ? "rgba(233, 155, 34, 0.22)"
+      : isVaultLevel() ? "rgba(52, 126, 209, 0.16)" : "rgba(229, 132, 72, 0.12)";
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.fillStyle = "rgba(247, 216, 173, 0.86)";
   ctx.font = "8px monospace";
   ctx.textAlign = "center";
-  ctx.fillText("KILN EXIT", x, baseY - 77);
+  ctx.fillText(isGrand ? "GRAND CROWN" : "KILN EXIT", x, baseY - 77);
   ctx.restore();
 }
 
 function drawKilnScout() {
   const ctx = context;
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   const x = state.scoutX;
   const y = state.scoutY - SCOUT_RADIUS;
@@ -2451,10 +2619,14 @@ function drawKilnScout() {
   ctx.fill();
   const ceramic = ctx.createRadialGradient(x - 3, y - 4, 1, x, y, SCOUT_RADIUS + 4);
   ceramic.addColorStop(0, state.won ? "#f0e2bd" : "#f1d6b1");
-  ceramic.addColorStop(0.55, state.won ? (isVault ? "#86bce9" : "#97b881") : (isVault ? "#6d9fcf" : "#d59b68"));
+  ceramic.addColorStop(0.55, state.won
+    ? isGrand ? "#fff0a8" : isVault ? "#86bce9" : "#97b881"
+    : isGrand ? "#dfab46" : isVault ? "#6d9fcf" : "#d59b68");
   ceramic.addColorStop(1, "#59453e");
   ctx.fillStyle = ceramic;
-  ctx.strokeStyle = state.won ? (isVault ? "#d7edff" : "#d9f0c2") : (isVault ? "#a9d8ff" : "#f4c985");
+  ctx.strokeStyle = state.won
+    ? isGrand ? "#fff4c2" : isVault ? "#d7edff" : "#d9f0c2"
+    : isGrand ? "#ffe59a" : isVault ? "#a9d8ff" : "#f4c985";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(x, y, SCOUT_RADIUS, 0, Math.PI * 2);
@@ -2467,14 +2639,15 @@ function drawKilnScout() {
 }
 
 function drawCrackedChamberFrame() {
+  const isGrand = isGrandKilnLevel();
   const isVault = isVaultLevel();
   const route = getRouteGeometry();
   drawCrackedChamberBackground();
   drawKilnFog();
   drawThermalCracks();
-  route.chasms.forEach((chasm, index) => drawChasm(chasm, index, isVault));
+  route.chasms.forEach((chasm, index) => drawChasm(chasm, index, isVault, isGrand));
   drawThermalCriticalAreas();
-  drawCeramicPlatforms(route.platforms, isVault);
+  drawCeramicPlatforms(route.platforms, isVault, isGrand);
   route.spans.forEach(drawViaductSpan);
   drawViaductPreview();
   drawKilnExit();
@@ -2576,14 +2749,18 @@ function update(delta) {
       playUiSound(260, 0.3);
       setMessage(isVaultLevel()
         ? "Vault warning: cobalt fissures are spreading. Finish the three spans and escape now!"
-        : "Thermal warning: cracks are nearing the gap supports. Finish the viaduct route now!");
+        : isGrandKilnLevel()
+          ? "Grand Kiln warning: molten gold is nearing the upper terraces. Link the spans and reach the crown now!"
+          : "Thermal warning: cracks are nearing the gap supports. Finish the viaduct route now!");
     }
     if (state.crackElapsed >= routeCriticalTime()) {
       state.finished = true;
       state.failed = true;
       setMessage(isVaultLevel()
         ? "The cobalt vault collapsed! Retry Level 3 and build the route faster."
-        : "Thermal breach! The cracks reached the chamber supports. Restart Level 2 and build the viaducts sooner.");
+        : isGrandKilnLevel()
+          ? "The Grand Kiln erupted! Retry and link the golden spans before the crown is lost."
+          : "Thermal breach! The cracks reached the chamber supports. Restart Level 2 and build the viaducts sooner.");
       updateHud();
     }
   }

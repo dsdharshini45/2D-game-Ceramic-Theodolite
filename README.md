@@ -2,7 +2,7 @@
 
 A small, self-contained HTML5 Canvas game about the precision and judgment of
 ceramic firing. Start from the animated kiln main menu, learn to aim a
-theodolite in the two-target Beginner's Kiln, then fire vessels across the
+theodolite in the multi-target Beginner's Kiln, then fire vessels across the
 unlocked chambers.
 
 ## Run
@@ -25,12 +25,12 @@ JavaScript dependencies.
 - **Left / Right**: adjust the theodolite angle or aiming scope
 - **1 / 2 / 3**: select celadon, iron ash, or cobalt glaze
 - **Up / Down**: add fuel or vent the kiln; press again to return to steady cooling
-- **A / D**: move the Level 2 or 3 kiln scout across supported platforms and viaducts
+- **A / D**: move the Level 2, 3, or 6 kiln scout across supported platforms and viaducts
 - **Space**: lock an anchor/target or fire the active vessel
 - **R**: restart the current level
 
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
-Levels 2 and 3 have touch-friendly scout movement buttons. Aiming buttons
+Route levels have touch-friendly scout movement buttons. Aiming buttons
 fine-tune by 0.1°; the scope eases toward the selected angle. Its readout shows
 the current bearing, and live indicators show when the active target is near or
 within its firing tolerance.
@@ -60,6 +60,10 @@ within its firing tolerance.
   within 3° and wait for a clear window; gate collisions prevent firing. Aim
   and heat precision score up to 1,000 points. Victory plays a celebration
   and unlocks Level 5.
-- **Levels 5–6 — Ashen Kiln and Celadon Crown**: complete the final glaze and
-  temperature firing sequences to finish the survey.
+- **Level 5 — Ashen Kiln**: fire the ash-glazed vessels through narrow heat
+  bands to unlock the final chamber.
+- **Level 6 — Grand Kiln**: lock six golden nodes in A → B, C → D, E → F order
+  to build three glowing spans across deep chasms. Guide the scout to the
+  crown before the 72-second eruption timer expires. Precise anchors, built
+  spans, and a fast escape award up to 1,690 points and complete the survey.
 
