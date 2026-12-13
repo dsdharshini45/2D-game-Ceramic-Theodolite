@@ -55,4 +55,11 @@ within its firing tolerance.
   the exit before collapse; the tighter timer accelerates through three
   stages. Accurate anchors, completed bridges, and a fast escape award up to
   1,050 points. Victory unlocks Level 4; retry resets the route and timer.
+- **Level 4 — Pendulum Foundry**: fire five vessels with the correct bearing,
+  glaze, and heat while two moving gates cross the laser sight line. Stay
+  within 3° and wait for a clear window; gate collisions prevent firing. Aim
+  and heat precision score up to 1,000 points. Victory plays a celebration
+  and unlocks Level 5.
+- **Levels 5–6 — Ashen Kiln and Celadon Crown**: complete the final glaze and
+  temperature firing sequences to finish the survey.
 

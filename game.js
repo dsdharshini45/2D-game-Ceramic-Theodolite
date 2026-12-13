@@ -35,6 +35,8 @@ const alignmentFeedback = document.getElementById("alignment-feedback");
 const alignmentFeedbackText = document.getElementById("alignment-feedback-text");
 const beginnerHazardWarning = document.getElementById("beginner-hazard-warning");
 const beginnerHazardWarningText = document.getElementById("beginner-hazard-warning-text");
+const foundryWarning = document.getElementById("foundry-warning");
+const foundryWarningText = document.getElementById("foundry-warning-text");
 const scoutControls = document.getElementById("scout-controls");
 const scoutPositionReadout = document.getElementById("scout-position");
 const gameTitle = document.getElementById("game-title");
@@ -54,6 +56,7 @@ const scoreValue = document.getElementById("score-value");
 const scoreLabel = document.getElementById("score-label");
 const scoreMax = document.getElementById("score-max");
 const beginnerObjective = document.getElementById("beginner-objective");
+const foundryObjective = document.getElementById("foundry-objective");
 const glazeSection = document.getElementById("glaze-section");
 const heatSection = document.getElementById("heat-section");
 
@@ -64,6 +67,7 @@ const ANGLE_MAX = 80;
 const HEAT_MIN = 25;
 const HEAT_MAX = 100;
 const AIM_TOLERANCE = 4;
+const FOUNDRY_AIM_TOLERANCE = 3;
 const BEGINNER_AIM_TOLERANCE = 6;
 const BEGINNER_START_ANGLE = 28;
 const BEGINNER_MAX_SCORE = 600;
@@ -144,6 +148,11 @@ const VAULT_ANCHORS = [
 ];
 const VAULT_ANCHOR_RADIUS = 3.5;
 const LEVEL_THREE_MAX_SCORE = 1050;
+const FOUNDRY_MAX_SCORE = 1000;
+const FOUNDRY_BARRIERS = [
+  { baseX: 260, y: 320, width: 90, height: 16, axis: "x", range: 92, speed: 0.88, label: "PENDULUM GATE" },
+  { x: 545, baseY: 338, width: 18, height: 82, axis: "y", range: 46, speed: 1.04, label: "SLIDING SHUTTER" }
+];
 const AIM_EASING_SPEED = 10;
 const SCOUT_RADIUS = 8;
 const SCOUT_STEP = 16;
@@ -195,15 +204,19 @@ const LEVELS = [
     vessels: []
   },
   {
-    name: "Cobalt Firing Room",
-    icon: "◈",
-    difficulty: "Focused",
-    description: "Read the cool blue glazes against a shifting, high-heat kiln.",
-    room: "COBALT VAULT",
+    name: "Pendulum Foundry",
+    icon: "⟲",
+    difficulty: "Advanced",
+    description: "Fire five precision vessels while moving gates cross the sight line. Score up to 1,000 points and open the Ashen Kiln.",
+    room: "PENDULUM FOUNDRY",
+    objectiveCount: 5,
+    objectiveLabel: "FIRINGS",
     vessels: [
-      { angle: 22, glaze: "cobalt", minHeat: 45, maxHeat: 58 },
-      { angle: 45, glaze: "celadon", minHeat: 65, maxHeat: 75 },
-      { angle: 69, glaze: "iron", minHeat: 77, maxHeat: 87 }
+      { angle: 22, glaze: "cobalt", minHeat: 48, maxHeat: 56 },
+      { angle: 35, glaze: "celadon", minHeat: 61, maxHeat: 69 },
+      { angle: 48, glaze: "iron", minHeat: 70, maxHeat: 78 },
+      { angle: 62, glaze: "cobalt", minHeat: 78, maxHeat: 86 },
+      { angle: 76, glaze: "celadon", minHeat: 86, maxHeat: 94 }
     ]
   },
   {
@@ -261,6 +274,7 @@ const state = {
   won: false,
   failed: false,
   elapsed: 0,
+  victoryElapsed: 0,
   barrierElapsed: 0,
   hudElapsed: 0,
   soundEnabled: false
@@ -297,6 +311,29 @@ function saveLevelProgress() {
 
 function activeVessel() {
   return vessels[state.completed] || null;
+}
+
+function isFoundryLevel() {
+  return state.selectedLevel === 3;
+}
+
+function getFoundryMovingBarriers() {
+  return FOUNDRY_BARRIERS.map((barrier) => {
+    const offset = reducedMotionPreference.matches
+      ? barrier.range
+      : Math.sin(state.elapsed * barrier.speed) * barrier.range;
+    return barrier.axis === "x"
+      ? { ...barrier, x: barrier.baseX + offset }
+      : { ...barrier, y: barrier.baseY + offset };
+  });
+}
+
+function isFoundryLaserBlocked() {
+  const origin = { x: 128, y: 442 };
+  const destination = { x: targetX(state.angle), y: 314 };
+  return getFoundryMovingBarriers().some((barrier) =>
+    segmentIntersectsRect(origin, destination, barrier)
+  );
 }
 
 function isLaserRouteLevel() {
@@ -399,7 +436,8 @@ function showMenuDialog(kind) {
         <li><span>01</span><span><strong>Beginner's Kiln.</strong> Plan and connect four elevated nodes in A → B → C → D order. Masonry obstacles can block the laser, so find a clear sight line before locking.</span></li>
         <li><span>02</span><span><strong>Cracked Chamber.</strong> Aim at A → B, then C → D. Wait for the green ALIGNED signal before locking each node to build the viaducts.</span></li>
         <li><span>03</span><span><strong>Cobalt Crossing.</strong> Lock A → B, C → D, and E → F to span three chasms, then guide the scout to the exit before the vault collapses. Precise anchors, completed spans, and a fast escape earn up to 1,050 points.</span></li>
-        <li><span>04</span><span><strong>Fire the later vessels.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
+        <li><span>04</span><span><strong>Pendulum Foundry.</strong> Fire five vessels within 3° of their bearing using the correct glaze and heat. Moving shutters block the laser; wait for a clear sight line. Precise shots score up to 1,000 points and unlock the Ashen Kiln.</span></li>
+        <li><span>05</span><span><strong>Later firing rooms.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
       </ol>
       <div class="dialog-actions"><button class="dialog-action" id="instructions-play" type="button">Ready to fire</button></div>`;
   } else {
@@ -422,39 +460,44 @@ function startSurvey(levelIndex = 0) {
   const isBeginnerLevel = levelIndex === 0;
   const isCrackedLevel = levelIndex === 1;
   const isVault = levelIndex === 2;
+  const isFoundry = levelIndex === 3;
   const isRouteLevel = isCrackedLevel || isVault;
   gameScreen.classList.toggle("is-beginner-level", isBeginnerLevel);
   gameScreen.classList.toggle("is-cracked-level", isRouteLevel);
   gameScreen.classList.toggle("is-vault-level", isVault);
   beginnerObjective.hidden = !isBeginnerLevel;
+  foundryObjective.hidden = !isFoundry;
+  foundryWarning.hidden = !isFoundry;
   bridgeObjective.hidden = !isCrackedLevel;
   vaultObjective.hidden = !isVault;
   alignmentFeedback.hidden = false;
   scoutControls.hidden = !isRouteLevel;
-  scoreReadout.hidden = !isBeginnerLevel && !isRouteLevel;
+  scoreReadout.hidden = !isBeginnerLevel && !isRouteLevel && !isFoundry;
   thermalPanel.hidden = !isRouteLevel;
   angleSlider.step = "0.1";
   glazeSection.hidden = isBeginnerLevel || isRouteLevel;
   heatSection.hidden = isBeginnerLevel || isRouteLevel;
-  document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : isRouteLevel ? "Anchor aim" : "Alignment";
+  document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : isRouteLevel ? "Anchor aim" : isFoundry ? "Gate timing" : "Alignment";
   document.getElementById("legend-aim-label").textContent = isBeginnerLevel || isRouteLevel ? "LASER SIGHT" : "SIGHT LINE";
   document.getElementById("legend-target-label").textContent = isBeginnerLevel ? "KILN NODE" : isRouteLevel ? isVault ? "VAULT ANCHOR" : "BRIDGE ANCHOR" : "ACTIVE VESSEL";
   document.getElementById("angle-hint").textContent = isBeginnerLevel ? "← → AIM SCOPE" : "← → ANGLE";
   document.getElementById("scout-hint").hidden = !isRouteLevel;
-  document.getElementById("panel-title").textContent = isBeginnerLevel ? "AIMING CONSOLE" : isRouteLevel ? isVault ? "VAULT CONSOLE" : "VIADUCT CONSOLE" : "SURVEY CONSOLE";
-  document.getElementById("control-panel").setAttribute("aria-label", isRouteLevel ? "Viaduct and kiln scout controls" : isBeginnerLevel ? "Theodolite aiming controls" : "Firing controls");
-  document.getElementById("restart-label").textContent = isBeginnerLevel || isRouteLevel ? "Restart level" : "Restart survey";
+  document.getElementById("panel-title").textContent = isBeginnerLevel ? "AIMING CONSOLE" : isRouteLevel ? isVault ? "VAULT CONSOLE" : "VIADUCT CONSOLE" : isFoundry ? "FOUNDRY CONSOLE" : "SURVEY CONSOLE";
+  document.getElementById("control-panel").setAttribute("aria-label", isRouteLevel ? "Viaduct and kiln scout controls" : isBeginnerLevel || isFoundry ? "Theodolite aiming controls" : "Firing controls");
+  document.getElementById("restart-label").textContent = isBeginnerLevel || isRouteLevel || isFoundry ? "Restart level" : "Restart survey";
   document.getElementById("fuel-hint").hidden = isBeginnerLevel || isRouteLevel;
   document.getElementById("vent-hint").hidden = isBeginnerLevel || isRouteLevel;
   canvas.setAttribute(
     "aria-label",
     isBeginnerLevel
       ? "The Beginner's Kiln: aim theodolite laser at target A and target B"
+      : isFoundry
+        ? "Pendulum Foundry: fire five vessels while moving gates cross the laser sight line"
       : isCrackedLevel
         ? "Cracked Chamber: build laser viaducts between ceramic platforms and guide the scout across two chasms"
         : isVault
           ? "Cobalt Crossing: lock six laser anchors to bridge three chasms and guide the scout to the exit before the vault collapses"
-          : "A kiln room with three ceramic vessels and a theodolite aiming line"
+          : "A kiln room with ceramic vessels and a theodolite aiming line"
   );
   gameTitle.innerHTML = `Level ${levelIndex + 1} <span>· ${LEVELS[levelIndex].name}</span>`;
   restartGame();
@@ -673,12 +716,15 @@ function updateAlignmentFeedback() {
     if (!vessel) {
       status = "is-aligned";
       message = "ALL VESSELS FIRED";
+    } else if (isFoundryLevel() && isFoundryLaserBlocked()) {
+      message = "MOVING GATE BLOCKING SIGHT · WAIT FOR CLEAR";
     } else {
       const error = Math.abs(state.angle - vessel.angle);
-      if (error <= AIM_TOLERANCE) {
+      const tolerance = isFoundryLevel() ? FOUNDRY_AIM_TOLERANCE : AIM_TOLERANCE;
+      if (error <= tolerance) {
         status = "is-aligned";
         message = `ALIGNED TO VESSEL ${state.completed + 1} · READY TO FIRE`;
-      } else if (error <= AIM_TOLERANCE * 2) {
+      } else if (error <= tolerance * 2) {
         status = "is-near";
         message = `NEAR VESSEL ${state.completed + 1} · ${error.toFixed(1)}° OFF`;
       } else {
@@ -698,6 +744,12 @@ function updateAlignmentFeedback() {
   } else {
     beginnerHazardWarning.hidden = true;
   }
+  const foundryBlocked = isFoundryLevel() && isFoundryLaserBlocked();
+  foundryWarning.hidden = !isFoundryLevel() || state.finished;
+  foundryWarning.classList.toggle("is-active", foundryBlocked);
+  foundryWarningText.textContent = foundryBlocked
+    ? "SIGHT LINE BLOCKED · WAIT FOR GATE"
+    : "GATES MOVING · WATCH FOR CLEAR WINDOW";
   angleReadout.textContent = `${state.angle.toFixed(1)}°`;
   alignmentFeedback.classList.remove("is-off", "is-near", "is-aligned");
   alignmentFeedback.classList.add(status);
@@ -755,6 +807,7 @@ function setHeatMode(mode) {
 
 function updateHud() {
   const isBeginnerLevel = state.selectedLevel === 0;
+  const isFoundry = isFoundryLevel();
   const isThermalLevel = isLaserRouteLevel();
   const isVault = isVaultLevel();
   const route = isThermalLevel ? getRouteGeometry() : null;
@@ -769,11 +822,13 @@ function updateHud() {
   heatMeter.setAttribute("aria-valuenow", String(roundedHeat));
   progressLabel.textContent = isBeginnerLevel ? "TARGETS CONNECTED" : isThermalLevel ? "ANCHORS LOCKED" : "VESSELS FIRED";
   progressValue.innerHTML = `${state.completed} <span>/ ${objectiveCount}</span>`;
-  scoreReadout.hidden = !isBeginnerLevel && !isThermalLevel;
-  scoreLabel.textContent = isThermalLevel ? (isVault ? "VAULT SCORE" : "CHAMBER SCORE") : "ACCURACY SCORE";
+  scoreReadout.hidden = !isBeginnerLevel && !isThermalLevel && !isFoundry;
+  scoreLabel.textContent = isFoundry
+    ? "FOUNDRY SCORE"
+    : isThermalLevel ? (isVault ? "VAULT SCORE" : "CHAMBER SCORE") : "ACCURACY SCORE";
   scoreMax.textContent = isThermalLevel
     ? ` / ${isVault ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE}`
-    : ` / ${isBeginnerLevel ? BEGINNER_MAX_SCORE : 300}`;
+    : ` / ${isFoundry ? FOUNDRY_MAX_SCORE : isBeginnerLevel ? BEGINNER_MAX_SCORE : 300}`;
   scoreValue.textContent = String(state.score);
   document.getElementById("fire-label").textContent = isBeginnerLevel
     ? state.finished ? "Targets connected" : "Lock target"
@@ -784,6 +839,7 @@ function updateHud() {
       : "Fire vessel";
   document.querySelector(".fire-icon").textContent = isBeginnerLevel || isThermalLevel ? "⌖" : "✳";
   beginnerObjective.hidden = !isBeginnerLevel;
+  foundryObjective.hidden = !isFoundry;
   bridgeObjective.hidden = !isThermalLevel || isVault;
   vaultObjective.hidden = !isVault;
   alignmentFeedback.hidden = false;
@@ -922,6 +978,7 @@ function lockBeginnerTarget() {
   if (state.completed === BEGINNER_TARGETS.length) {
     state.finished = true;
     state.won = true;
+    state.victoryElapsed = 0;
     if (!completedLevels.includes(1)) completedLevels.push(1);
     unlockedLevel = Math.max(unlockedLevel, 2);
     saveLevelProgress();
@@ -1089,6 +1146,7 @@ function moveKilnScout(direction) {
   if (state.scoutX >= SCOUT_EXIT_X) {
     state.finished = true;
     state.won = true;
+    state.victoryElapsed = 0;
     const isVault = isVaultLevel();
     state.timeBonus = isVault
       ? Math.min(VAULT_MAX_TIME_BONUS, Math.max(0, Math.floor((VAULT_CRITICAL_TIME - state.crackElapsed) * VAULT_TIME_SCORE)))
@@ -1119,33 +1177,55 @@ function fireVessel() {
   }
   const vessel = activeVessel();
   if (!vessel || state.finished) return;
+  if (isFoundryLevel() && isFoundryLaserBlocked()) {
+    playUiSound(150, 0.18);
+    setMessage("A moving gate crosses the laser sight. Wait for a clear window, then fire.");
+    updateHud();
+    return;
+  }
 
   playUiSound(220, 0.22);
   state.attempts += 1;
   const angleDifference = Math.abs(state.angle - vessel.angle);
-  const angleGood = angleDifference <= AIM_TOLERANCE;
+  const aimTolerance = isFoundryLevel() ? FOUNDRY_AIM_TOLERANCE : AIM_TOLERANCE;
+  const angleGood = angleDifference <= aimTolerance;
   const glazeGood = state.glaze === vessel.glaze;
-  const heatGood = state.heat >= vessel.minHeat && state.heat <= vessel.maxHeat;
+  const firingHeat = state.heat;
+  const heatGood = firingHeat >= vessel.minHeat && firingHeat <= vessel.maxHeat;
   state.heat = Math.min(HEAT_MAX, state.heat + 7);
 
   if (angleGood && glazeGood && heatGood) {
+    let awardedPoints = 0;
+    if (isFoundryLevel()) {
+      const angleAccuracy = Math.max(0, 1 - angleDifference / aimTolerance);
+      const heatCenter = (vessel.minHeat + vessel.maxHeat) / 2;
+      const heatHalfRange = (vessel.maxHeat - vessel.minHeat) / 2;
+      const heatAccuracy = 1 - Math.abs(firingHeat - heatCenter) / heatHalfRange;
+      awardedPoints = 100 + Math.round(angleAccuracy * 50) + Math.round(heatAccuracy * 50);
+      state.score += awardedPoints;
+    }
     state.completed += 1;
     if (state.completed === vessels.length) {
       state.finished = true;
       state.won = true;
+      state.victoryElapsed = 0;
       const completedLevel = state.selectedLevel + 1;
       if (!completedLevels.includes(completedLevel)) completedLevels.push(completedLevel);
       if (completedLevel < LEVELS.length) {
         unlockedLevel = Math.max(unlockedLevel, completedLevel + 1);
         saveLevelProgress();
-        setMessage(`Level ${completedLevel} complete — ${LEVELS[completedLevel].name} unlocked.`);
+        setMessage(isFoundryLevel()
+          ? `Pendulum Foundry cleared! +${awardedPoints} points; ${state.score} / ${FOUNDRY_MAX_SCORE}. Level 5, ${LEVELS[completedLevel].name}, unlocked.`
+          : `Level ${completedLevel} complete — ${LEVELS[completedLevel].name} unlocked.`);
       } else {
         saveLevelProgress();
         setMessage("The Celadon Crown is yours — every chamber is complete.");
       }
     } else {
       const next = activeVessel();
-      setMessage(`Clean firing. Next vessel: ${next.glaze} glaze at ${next.minHeat}–${next.maxHeat}°.`);
+      setMessage(isFoundryLevel()
+        ? `Clean firing! +${awardedPoints} points. Next vessel: ${next.glaze} glaze at ${next.minHeat}–${next.maxHeat}°.`
+        : `Clean firing. Next vessel: ${next.glaze} glaze at ${next.minHeat}–${next.maxHeat}°.`);
     }
   } else {
     const issues = [];
@@ -1180,6 +1260,7 @@ function restartGame() {
   state.crackElapsed = 0;
   state.crackWarningShown = false;
   state.elapsed = 0;
+  state.victoryElapsed = 0;
   state.barrierElapsed = 0;
   state.hudElapsed = 0;
   state.finished = false;
@@ -1194,7 +1275,9 @@ function restartGame() {
       ? isVaultLevel()
         ? "Cobalt Crossing: lock A → B, C → D, and E → F, then guide the scout to the exit before the vault collapses. Fine aim earns more points."
         : "Cracked Chamber: aim at A → B, then C → D, and wait for the green ALIGNED signal before locking each point. Move the scout with A / D or the arrow buttons; reach the exit before the cracks spread."
-      : "Set the sight, choose a glaze, and fire when the kiln is ready.");
+      : isFoundryLevel()
+        ? "Pendulum Foundry: fire five vessels within 3° using the correct glaze and heat. Wait for moving gates to clear the laser path and score up to 1,000 points."
+        : "Set the sight, choose a glaze, and fire when the kiln is ready.");
   updateHud();
 }
 
@@ -1274,7 +1357,9 @@ function drawBackground() {
     ? "GUIDED AIM  ·  TWO NODES"
     : state.selectedLevel === 1
       ? "THERMAL WATCH  ·  SUPPORTS"
-      : "CONE 6  ·  REDUCTION";
+      : state.selectedLevel === 3
+        ? "PENDULUM FOUNDRY  ·  MOVING GATES"
+        : "CONE 6  ·  REDUCTION";
   ctx.fillText(chamberStatus, WIDTH - 220, 29);
 }
 
@@ -1482,6 +1567,66 @@ function drawVessel(vessel, index, elapsed) {
     ctx.fillText(`${index + 1}  /  ${vessel.angle}°`, x, 440);
     ctx.textAlign = "left";
   }
+}
+
+function drawFoundryMovingBarriers() {
+  const ctx = context;
+  getFoundryMovingBarriers().forEach((barrier) => {
+    ctx.save();
+    const horizontal = barrier.axis === "x";
+    const rail = horizontal
+      ? { x: barrier.baseX - barrier.range, y: barrier.y + barrier.height / 2, width: barrier.range * 2 + barrier.width, height: 3 }
+      : { x: barrier.x + barrier.width / 2, y: barrier.baseY - barrier.range, width: 3, height: barrier.range * 2 + barrier.height };
+    ctx.fillStyle = "rgba(25, 22, 23, 0.78)";
+    ctx.fillRect(rail.x, rail.y, rail.width, rail.height);
+    ctx.fillStyle = "rgba(235, 162, 91, 0.58)";
+    if (horizontal) {
+      ctx.fillRect(rail.x, rail.y - 2, 5, 7);
+      ctx.fillRect(rail.x + rail.width - 5, rail.y - 2, 5, 7);
+    } else {
+      ctx.fillRect(rail.x - 2, rail.y, 7, 5);
+      ctx.fillRect(rail.x - 2, rail.y + rail.height - 5, 7, 5);
+    }
+
+    const metal = ctx.createLinearGradient(
+      barrier.x,
+      barrier.y,
+      horizontal ? barrier.x : barrier.x + barrier.width,
+      horizontal ? barrier.y + barrier.height : barrier.y
+    );
+    metal.addColorStop(0, "#d79753");
+    metal.addColorStop(0.5, "#76503b");
+    metal.addColorStop(1, "#372b29");
+    ctx.shadowColor = "#ed9e55";
+    ctx.shadowBlur = 13;
+    ctx.fillStyle = metal;
+    roundedRect(ctx, barrier.x, barrier.y, barrier.width, barrier.height, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 215, 159, 0.94)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(38, 29, 27, 0.82)";
+    ctx.lineWidth = 2;
+    const slots = horizontal ? 5 : 6;
+    for (let index = 0; index < slots; index += 1) {
+      const ratio = (index + 1) / (slots + 1);
+      ctx.beginPath();
+      if (horizontal) {
+        ctx.moveTo(barrier.x + barrier.width * ratio, barrier.y + 3);
+        ctx.lineTo(barrier.x + barrier.width * ratio, barrier.y + barrier.height - 3);
+      } else {
+        ctx.moveTo(barrier.x + 3, barrier.y + barrier.height * ratio);
+        ctx.lineTo(barrier.x + barrier.width - 3, barrier.y + barrier.height * ratio);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255, 216, 164, 0.88)";
+    ctx.font = "7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(barrier.label, barrier.x + barrier.width / 2, barrier.y - 7);
+    ctx.restore();
+  });
 }
 
 function drawBeginnerTarget(target, index) {
@@ -1746,6 +1891,7 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   const beginnerTarget = state.selectedLevel === 0 && isLaser ? BEGINNER_TARGETS[state.completed] : null;
   const beginnerError = beginnerTarget ? Math.abs(state.angle - beginnerTarget.angle) : Infinity;
   const beginnerBlocked = Boolean(beginnerTarget && isBeginnerLaserBlocked(beginnerTarget));
+  const foundryBlocked = isFoundryLevel() && isFoundryLaserBlocked();
   const beginnerAligned = Boolean(beginnerTarget && !beginnerBlocked && beginnerError <= BEGINNER_AIM_TOLERANCE);
   const beginnerNear = Boolean(beginnerTarget && !beginnerAligned && beginnerError <= BEGINNER_AIM_TOLERANCE * 2);
   const scopeAligned = bridgeAlignment ? bridgeAligned : beginnerAligned;
@@ -1772,6 +1918,10 @@ function drawTheodolite(aimY = 314, isLaser = false) {
     beam.addColorStop(0, tone[0]);
     beam.addColorStop(0.65, tone[1]);
     beam.addColorStop(1, tone[2]);
+  } else if (foundryBlocked) {
+    beam.addColorStop(0, "rgba(102, 57, 63, 0.12)");
+    beam.addColorStop(0.65, "rgba(220, 74, 63, 0.78)");
+    beam.addColorStop(1, "rgba(255, 130, 103, 0.98)");
   } else {
     beam.addColorStop(0, isLaser ? "rgba(255, 158, 91, 0.12)" : "rgba(248, 217, 153, 0.04)");
     beam.addColorStop(0.65, isLaser ? "rgba(255, 151, 81, 0.78)" : "rgba(248, 217, 153, 0.58)");
@@ -1781,7 +1931,7 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.strokeStyle = beam;
   ctx.lineWidth = isLaser ? 2.5 : 1.5;
   if (isLaser) {
-    ctx.shadowColor = beginnerBlocked ? "#ff7652" : scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
+    ctx.shadowColor = beginnerBlocked || foundryBlocked ? "#ff7652" : scopeAligned ? "#b9f08f" : scopeNear ? "#ffb35f" : "#ff7652";
     ctx.shadowBlur = bridgeAlignment || beginnerTarget ? (scopeAligned ? 22 : scopeNear ? 17 : 12) * pulse : 12;
   } else {
     ctx.setLineDash([6, 6]);
@@ -1793,7 +1943,9 @@ function drawTheodolite(aimY = 314, isLaser = false) {
   ctx.restore();
   ctx.setLineDash([]);
 
-  ctx.strokeStyle = bridgeAlignment || beginnerTarget
+  ctx.strokeStyle = foundryBlocked
+    ? "rgba(255, 130, 103, 0.96)"
+    : bridgeAlignment || beginnerTarget
     ? scopeAligned
       ? "rgba(211, 255, 181, 0.95)"
       : scopeNear ? "rgba(255, 219, 158, 0.92)" : "rgba(255, 190, 150, 0.82)"
@@ -2336,17 +2488,65 @@ function drawFrame() {
   context.clearRect(0, 0, WIDTH, HEIGHT);
   if (state.selectedLevel === 0) {
     drawBeginnerFrame();
-    return;
-  }
-  if (isLaserRouteLevel()) {
+  } else if (isLaserRouteLevel()) {
     drawCrackedChamberFrame();
+  } else {
+    drawBackground();
+    drawKilnFog();
+    drawShelf();
+    vessels.forEach((vessel, index) => drawVessel(vessel, index, state.elapsed));
+    drawTheodolite();
+    if (isFoundryLevel()) drawFoundryMovingBarriers();
+  }
+  if (state.won) drawVictoryAnimation();
+}
+
+function drawVictoryAnimation() {
+  const ctx = context;
+  if (reducedMotionPreference.matches) {
+    const glow = ctx.createRadialGradient(480, 340, 12, 480, 340, 250);
+    glow.addColorStop(0, "rgba(245, 214, 146, 0.12)");
+    glow.addColorStop(1, "rgba(245, 214, 146, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
     return;
   }
-  drawBackground();
-  drawKilnFog();
-  drawShelf();
-  vessels.forEach((vessel, index) => drawVessel(vessel, index, state.elapsed));
-  drawTheodolite();
+
+  const elapsed = state.victoryElapsed;
+  if (elapsed >= 2.8) return;
+  const opacity = 1 - elapsed / 2.8;
+  const colors = ["#f3d28e", "#c5e1a2", "#a9c8e8", "#f0a86f"];
+  ctx.save();
+  for (let burst = 0; burst < 2; burst += 1) {
+    ctx.globalAlpha = opacity * 0.72;
+    ctx.strokeStyle = burst === 0 ? "#f3d28e" : "#c5e1a2";
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = 17;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(burst === 0 ? 300 : 660, 280, elapsed * (125 + burst * 24), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  for (let index = 0; index < 54; index += 1) {
+    const burst = index < 27 ? 0 : 1;
+    const localIndex = index % 27;
+    const angle = (localIndex / 27) * Math.PI * 2 + burst * 0.13;
+    const speed = 55 + (index * 29) % 76;
+    const originX = burst === 0 ? 300 : 660;
+    const originY = 280 + (index * 17) % 54;
+    const x = originX + Math.cos(angle) * speed * elapsed;
+    const y = originY + Math.sin(angle) * speed * elapsed + 28 * elapsed * elapsed;
+    if (x < 0 || x > WIDTH || y < 0 || y > HEIGHT) continue;
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = colors[index % colors.length];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + elapsed * 2);
+    ctx.fillRect(-4, -4, 8, 8);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function update(delta) {
@@ -2365,6 +2565,7 @@ function update(delta) {
   }
   state.heat = Math.max(HEAT_MIN, Math.min(HEAT_MAX, state.heat));
   state.elapsed += delta;
+  if (state.won) state.victoryElapsed += delta;
   if (state.selectedLevel === 0 && !state.finished) {
     state.barrierElapsed += delta;
   }
