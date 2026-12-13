@@ -33,9 +33,10 @@ JavaScript dependencies.
 The on-screen controls are also usable by mouse, touch, and keyboard focus.
 On smaller screens the console moves below the kiln and touch targets grow for
 easier play. Route levels have touch-friendly scout movement buttons. Aiming
-buttons fine-tune by 0.1°; the scope eases toward the selected angle. Its readout
-shows the current bearing, and live indicators show when the active target is
-near or within its firing tolerance.
+buttons fine-tune by 0.1°; route-level sliders support 0.01° precision for
+accurate anchor scoring. The scope eases toward the selected angle, and the
+readout shows hundredths on route levels. Live indicators show when the active
+target is near or within its firing tolerance.
 
 ## Level mechanics
 

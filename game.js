@@ -73,7 +73,7 @@ const BEGINNER_START_ANGLE = 28;
 const BEGINNER_MAX_SCORE = 600;
 const BEGINNER_TARGETS = [
   { angle: 22, y: 338, label: "A" },
-  { angle: 43, y: 248, label: "B" },
+  { angle: 43, y: 320, label: "B" },
   { angle: 62, y: 326, label: "C" },
   { angle: 78, y: 218, label: "D" }
 ];
@@ -212,9 +212,9 @@ const LEVELS = [
     name: "The Beginner's Kiln",
     icon: "◒",
     difficulty: "Beginner",
-    description: "Learn to aim the theodolite and connect three glowing kiln targets in sequence.",
+    description: "Learn to aim the theodolite and connect four glowing kiln targets in sequence.",
     room: "THE BEGINNER'S KILN",
-    objectiveCount: 3,
+    objectiveCount: 4,
     objectiveLabel: "TARGETS",
     vessels: []
   },
@@ -735,7 +735,7 @@ function startSurvey(levelIndex = 0) {
   scoutControls.hidden = !isRouteLevel;
   scoreReadout.hidden = !isBeginnerLevel && !isRouteLevel && !isFoundry;
   thermalPanel.hidden = !isRouteLevel;
-  angleSlider.step = "0.1";
+  angleSlider.step = isRouteLevel ? "0.01" : "0.1";
   glazeSection.hidden = isBeginnerLevel || isRouteLevel;
   heatSection.hidden = isBeginnerLevel || isRouteLevel;
   document.getElementById("alignment-label").textContent = isBeginnerLevel ? "Aiming scope" : isGrand ? "Crown aim" : isRouteLevel ? "Anchor aim" : isFoundry ? "Gate timing" : "Alignment";
@@ -751,7 +751,7 @@ function startSurvey(levelIndex = 0) {
   canvas.setAttribute(
     "aria-label",
     isBeginnerLevel
-      ? "The Beginner's Kiln: aim theodolite laser at target A and target B"
+      ? "The Beginner's Kiln: aim theodolite laser at targets A, B, C, and D"
       : isFoundry
         ? "Pendulum Foundry: fire five vessels while moving gates cross the laser sight line"
       : isGrand
@@ -903,8 +903,12 @@ function setAngle(value) {
   const angle = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, requestedAngle));
   state.aimTargetAngle = angle;
   angleSlider.value = String(angle);
-  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
+  angleReadout.textContent = formatAngle(state.angle);
   updateAlignmentFeedback();
+}
+
+function formatAngle(angle) {
+  return `${angle.toFixed(isLaserRouteLevel() ? 2 : 1)}°`;
 }
 
 function adjustAngle(direction, fine = false) {
@@ -1033,7 +1037,7 @@ function updateAlignmentFeedback() {
     : foundryBlocked
       ? "SIGHT LINE BLOCKED · WAIT FOR GATE"
       : "GATES MOVING · WATCH FOR CLEAR WINDOW";
-  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
+  angleReadout.textContent = formatAngle(state.angle);
   alignmentFeedback.classList.remove("is-off", "is-near", "is-aligned");
   alignmentFeedback.classList.add(status);
   alignmentFeedbackText.textContent = message;
@@ -1111,7 +1115,7 @@ function updateHud() {
   const objectiveCount = isBeginnerLevel
     ? BEGINNER_TARGETS.length
     : isThermalLevel ? route.anchors.length : vessels.length;
-  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
+  angleReadout.textContent = formatAngle(state.angle);
   heatReadout.textContent = `${roundedHeat}°`;
   heatFill.style.width = `${((state.heat - HEAT_MIN) / (HEAT_MAX - HEAT_MIN)) * 100}%`;
   heatMeter.setAttribute("aria-valuenow", String(roundedHeat));
@@ -3108,7 +3112,7 @@ function update(delta) {
   const ease = reducedMotionPreference.matches ? 1 : 1 - Math.exp(-AIM_EASING_SPEED * delta);
   state.angle += remainingAngle * ease;
   if (Math.abs(remainingAngle) < 0.01) state.angle = state.aimTargetAngle;
-  angleReadout.textContent = `${state.angle.toFixed(1)}°`;
+  angleReadout.textContent = formatAngle(state.angle);
   updateAlignmentFeedback();
   if (state.heatMode === "fuel") {
     state.heat += 7 * delta;
