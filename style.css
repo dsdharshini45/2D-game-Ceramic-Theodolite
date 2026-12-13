@@ -825,6 +825,41 @@ button:focus-visible {
   color: #d98a70;
 }
 
+.hazard-warning {
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  border: 1px solid rgba(238, 145, 82, 0.24);
+  border-radius: 3px;
+  padding: 3px 7px;
+  background: rgba(178, 91, 51, 0.08);
+  color: #dba36f;
+  font: 7px "DM Mono", monospace;
+  letter-spacing: 0.08em;
+}
+
+.hazard-warning i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 9px currentColor;
+  animation: hazard-pulse 700ms ease-in-out infinite;
+}
+
+.hazard-warning.is-active {
+  border-color: rgba(255, 102, 67, 0.58);
+  background: rgba(202, 64, 42, 0.16);
+  color: #ff9b72;
+}
+
+@keyframes hazard-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+
 @keyframes alignment-pulse {
   0%, 100% { box-shadow: 0 0 5px currentColor; }
   50% { box-shadow: 0 0 12px currentColor; }

@@ -33,6 +33,8 @@ const vaultObjective = document.getElementById("vault-objective");
 const vaultInstructions = document.getElementById("vault-instructions");
 const alignmentFeedback = document.getElementById("alignment-feedback");
 const alignmentFeedbackText = document.getElementById("alignment-feedback-text");
+const beginnerHazardWarning = document.getElementById("beginner-hazard-warning");
+const beginnerHazardWarningText = document.getElementById("beginner-hazard-warning-text");
 const scoutControls = document.getElementById("scout-controls");
 const scoutPositionReadout = document.getElementById("scout-position");
 const gameTitle = document.getElementById("game-title");
@@ -75,6 +77,14 @@ const BEGINNER_OBSTACLES = [
   { x: 314, y: 286, width: 58, height: 54, label: "ARCH" },
   { x: 496, y: 410, width: 92, height: 42, label: "SCREEN" },
   { x: 674, y: 420, width: 64, height: 40, label: "SILOS" }
+];
+const BEGINNER_MOVING_BARRIERS = [
+  { baseX: 382, y: 318, width: 72, height: 18, axis: "x", range: 42, speed: 0.75, label: "SWIVEL" },
+  { x: 588, baseY: 244, width: 18, height: 82, axis: "y", range: 48, speed: 0.62, label: "SHUTTER" }
+];
+const BEGINNER_HAZARDS = [
+  { x: 372, y: 410, width: 78, height: 24, label: "EMBER VENT A" },
+  { x: 690, y: 388, width: 72, height: 24, label: "EMBER VENT B" }
 ];
 const THERMAL_WARNING_TIME = 36;
 const THERMAL_CRITICAL_TIME = 60;
@@ -251,6 +261,7 @@ const state = {
   won: false,
   failed: false,
   elapsed: 0,
+  barrierElapsed: 0,
   hudElapsed: 0,
   soundEnabled: false
 };
@@ -674,6 +685,18 @@ function updateAlignmentFeedback() {
         message = `AIM AT VESSEL ${state.completed + 1} · ${error.toFixed(1)}° OFF`;
       }
     }
+  }
+  if (state.selectedLevel === 0) {
+    const hazard = getBeginnerHazardCycle();
+    beginnerHazardWarning.hidden = state.finished;
+    beginnerHazardWarning.classList.toggle("is-active", hazard.active);
+    beginnerHazardWarningText.textContent = hazard.active
+      ? "EMBER VENTS ACTIVE · LASER HAZARD"
+      : hazard.warning
+        ? "EMBER VENTS CHARGING · MOVE CLEAR"
+        : "EMBER VENTS STABLE";
+  } else {
+    beginnerHazardWarning.hidden = true;
   }
   angleReadout.textContent = `${state.angle.toFixed(1)}°`;
   alignmentFeedback.classList.remove("is-off", "is-near", "is-aligned");
@@ -1157,6 +1180,7 @@ function restartGame() {
   state.crackElapsed = 0;
   state.crackWarningShown = false;
   state.elapsed = 0;
+  state.barrierElapsed = 0;
   state.hudElapsed = 0;
   state.finished = false;
   state.won = false;
@@ -1320,11 +1344,40 @@ function targetX(angle) {
   return 245 + ((angle - ANGLE_MIN) / (ANGLE_MAX - ANGLE_MIN)) * 510;
 }
 
+function getBeginnerMovingBarriers() {
+  return BEGINNER_MOVING_BARRIERS.map((barrier) => {
+    const offset = reducedMotionPreference.matches
+      ? 0
+      : Math.sin(state.barrierElapsed * barrier.speed) * barrier.range;
+    return barrier.axis === "x"
+      ? { ...barrier, x: barrier.baseX + offset }
+      : { ...barrier, y: barrier.baseY + offset };
+  });
+}
+
+function getBeginnerHazardCycle() {
+  const cycle = state.barrierElapsed % 6;
+  return {
+    active: cycle >= 3.1 && cycle < 5.4,
+    warning: cycle >= 2.45 && cycle < 3.1,
+    cycle
+  };
+}
+
 function isBeginnerLaserBlocked(target = null) {
   if (!target) return false;
   const origin = { x: 128, y: 442 };
   const destination = { x: targetX(state.angle), y: target.y };
-  return BEGINNER_OBSTACLES.some((obstacle) =>
+  const hazards = getBeginnerHazardCycle();
+  const obstacles = [...BEGINNER_OBSTACLES, ...getBeginnerMovingBarriers()];
+  if (hazards.active) {
+    obstacles.push(...BEGINNER_HAZARDS.map((hazard) => ({
+      ...hazard,
+      y: hazard.y - 26,
+      height: hazard.height + 26
+    })));
+  }
+  return obstacles.some((obstacle) =>
     segmentIntersectsRect(origin, destination, obstacle)
   );
 }
@@ -1519,6 +1572,9 @@ function drawBeginnerFrame() {
     ctx.restore();
   });
 
+  drawBeginnerMovingBarriers();
+  drawBeginnerHazards();
+
   for (let index = 0; index < BEGINNER_TARGETS.length - 1; index += 1) {
     const from = BEGINNER_TARGETS[index];
     const to = BEGINNER_TARGETS[index + 1];
@@ -1551,6 +1607,132 @@ function drawBeginnerFrame() {
   BEGINNER_TARGETS.forEach(drawBeginnerTarget);
   const activeBeginnerTarget = BEGINNER_TARGETS[state.completed];
   drawTheodolite(activeBeginnerTarget ? activeBeginnerTarget.y : 308, true);
+}
+
+function drawBeginnerMovingBarriers() {
+  const ctx = context;
+  getBeginnerMovingBarriers().forEach((barrier) => {
+    ctx.save();
+    const horizontal = barrier.axis === "x";
+    const rail = horizontal
+      ? { x: barrier.baseX - barrier.range, y: barrier.y + barrier.height / 2, width: barrier.range * 2 + barrier.width, height: 2 }
+      : { x: barrier.x + barrier.width / 2, y: barrier.baseY - barrier.range, width: 2, height: barrier.range * 2 + barrier.height };
+
+    ctx.fillStyle = "rgba(35, 29, 25, 0.68)";
+    ctx.fillRect(rail.x, rail.y, rail.width, rail.height);
+    ctx.fillStyle = "rgba(238, 167, 91, 0.55)";
+    if (horizontal) {
+      ctx.fillRect(rail.x, rail.y - 2, 4, 6);
+      ctx.fillRect(rail.x + rail.width - 4, rail.y - 2, 4, 6);
+    } else {
+      ctx.fillRect(rail.x - 2, rail.y, 6, 4);
+      ctx.fillRect(rail.x - 2, rail.y + rail.height - 4, 6, 4);
+    }
+
+    const metal = ctx.createLinearGradient(
+      barrier.x,
+      barrier.y,
+      horizontal ? barrier.x : barrier.x + barrier.width,
+      horizontal ? barrier.y + barrier.height : barrier.y
+    );
+    metal.addColorStop(0, "#d08b4d");
+    metal.addColorStop(0.45, "#694735");
+    metal.addColorStop(1, "#372b26");
+    ctx.shadowColor = "rgba(255, 133, 71, 0.62)";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = metal;
+    roundedRect(ctx, barrier.x, barrier.y, barrier.width, barrier.height, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 211, 147, 0.9)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(38, 29, 25, 0.8)";
+    ctx.lineWidth = 2;
+    const slots = horizontal ? 4 : 5;
+    for (let index = 0; index < slots; index += 1) {
+      const ratio = (index + 1) / (slots + 1);
+      ctx.beginPath();
+      if (horizontal) {
+        ctx.moveTo(barrier.x + barrier.width * ratio, barrier.y + 4);
+        ctx.lineTo(barrier.x + barrier.width * ratio, barrier.y + barrier.height - 4);
+      } else {
+        ctx.moveTo(barrier.x + 4, barrier.y + barrier.height * ratio);
+        ctx.lineTo(barrier.x + barrier.width - 4, barrier.y + barrier.height * ratio);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255, 207, 142, 0.82)";
+    ctx.font = "7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(barrier.label, barrier.x + barrier.width / 2, barrier.y - 7);
+    ctx.restore();
+  });
+}
+
+function drawBeginnerHazards() {
+  const ctx = context;
+  const cycle = getBeginnerHazardCycle();
+  const active = cycle.active;
+  const charging = cycle.warning;
+  const pulse = reducedMotionPreference.matches
+    ? 1
+    : 0.78 + Math.sin(state.elapsed * 8) * 0.22;
+
+  BEGINNER_HAZARDS.forEach((hazard) => {
+    ctx.save();
+    const color = active ? "#ff7247" : charging ? "#f5b75f" : "#8a6a4b";
+    const vent = ctx.createLinearGradient(hazard.x, hazard.y, hazard.x, hazard.y + hazard.height);
+    vent.addColorStop(0, active ? "#ffb363" : charging ? "#a77a44" : "#4d4034");
+    vent.addColorStop(1, "#211c19");
+    ctx.shadowColor = active || charging ? color : "transparent";
+    ctx.shadowBlur = active ? 17 * pulse : charging ? 8 : 0;
+    ctx.fillStyle = vent;
+    roundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 4);
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = active || charging ? color : "rgba(214, 174, 123, 0.45)";
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    const slots = 5;
+    ctx.strokeStyle = active ? "rgba(255, 221, 152, 0.94)" : "rgba(31, 25, 21, 0.9)";
+    ctx.lineWidth = 2;
+    for (let index = 0; index < slots; index += 1) {
+      const x = hazard.x + 10 + index * ((hazard.width - 20) / (slots - 1));
+      ctx.beginPath();
+      ctx.moveTo(x, hazard.y + 7);
+      ctx.lineTo(x, hazard.y + hazard.height - 7);
+      ctx.stroke();
+    }
+
+    if (active) {
+      const flameHeight = 16 + 9 * pulse;
+      ctx.fillStyle = `rgba(255, 113, 56, ${0.42 + pulse * 0.3})`;
+      ctx.beginPath();
+      ctx.moveTo(hazard.x + 6, hazard.y + 3);
+      ctx.lineTo(hazard.x + 17, hazard.y - flameHeight);
+      ctx.lineTo(hazard.x + 28, hazard.y + 3);
+      ctx.lineTo(hazard.x + 39, hazard.y - flameHeight * 0.72);
+      ctx.lineTo(hazard.x + 51, hazard.y + 3);
+      ctx.lineTo(hazard.x + hazard.width - 6, hazard.y + 3);
+      ctx.closePath();
+      ctx.fill();
+    } else if (charging) {
+      ctx.fillStyle = `rgba(255, 188, 94, ${0.35 + pulse * 0.3})`;
+      ctx.fillRect(hazard.x + 4, hazard.y - 3, hazard.width - 8, 3);
+    }
+
+    ctx.fillStyle = active ? "#ffd0a0" : charging ? "#f4c27d" : "rgba(244, 211, 174, 0.7)";
+    ctx.font = "7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      active ? "VENT ACTIVE" : charging ? "VENT CHARGING" : "EMBER VENT",
+      hazard.x + hazard.width / 2,
+      hazard.y + hazard.height + 11
+    );
+    ctx.restore();
+  });
 }
 
 function drawTheodolite(aimY = 314, isLaser = false) {
@@ -2183,6 +2365,9 @@ function update(delta) {
   }
   state.heat = Math.max(HEAT_MIN, Math.min(HEAT_MAX, state.heat));
   state.elapsed += delta;
+  if (state.selectedLevel === 0 && !state.finished) {
+    state.barrierElapsed += delta;
+  }
   if (isLaserRouteLevel() && !state.finished) {
     state.crackElapsed += delta * thermalStageFor(state.crackElapsed).rate;
     if (!state.crackWarningShown && state.crackElapsed >= routeWarningTime()) {

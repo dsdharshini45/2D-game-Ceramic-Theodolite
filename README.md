@@ -37,9 +37,11 @@ within its firing tolerance.
 
 ## Level mechanics
 
-- **Level 1 — The Beginner's Kiln**: plan a clear route and align four elevated targets in A → B → C → D
-  order while avoiding masonry obstacles within the
-  aiming tolerance to earn an accuracy score.
+- **Level 1 — The Beginner's Kiln**: plan a clear route and align four elevated
+  targets in A → B → C → D order. Sliding barriers move smoothly across the
+  chamber, while ember vents cycle through stable, charging, and active states.
+  The scope, target checklist, and console warning indicate blocked sight lines
+  so you can time a clear shot and earn an accuracy score.
 - **Level 2 — Cracked Chamber**: aim at anchors A → B and C → D to construct
   two laser viaducts over thermal chasms. Follow the live alignment feedback
   and wait for the green signal before locking a node. Walk the kiln scout to
