@@ -64,9 +64,11 @@ const HEAT_MAX = 100;
 const AIM_TOLERANCE = 4;
 const BEGINNER_AIM_TOLERANCE = 6;
 const BEGINNER_START_ANGLE = 28;
+const BEGINNER_MAX_SCORE = 450;
 const BEGINNER_TARGETS = [
   { angle: 35, label: "A" },
-  { angle: 65, label: "B" }
+  { angle: 55, label: "B" },
+  { angle: 75, label: "C" }
 ];
 const THERMAL_WARNING_TIME = 36;
 const THERMAL_CRITICAL_TIME = 60;
@@ -150,9 +152,9 @@ const LEVELS = [
     name: "The Beginner's Kiln",
     icon: "◒",
     difficulty: "Beginner",
-    description: "Learn to aim the theodolite and connect two glowing kiln targets.",
+    description: "Learn to aim the theodolite and connect three glowing kiln targets in sequence.",
     room: "THE BEGINNER'S KILN",
-    objectiveCount: 2,
+    objectiveCount: 3,
     objectiveLabel: "TARGETS",
     vessels: []
   },
@@ -377,7 +379,7 @@ function showMenuDialog(kind) {
     dialogContent.innerHTML = `
       <p class="dialog-copy">Follow each chamber's objective. Your controls and success conditions change with the field note.</p>
       <ol class="instruction-list">
-        <li><span>01</span><span><strong>Beginner's Kiln.</strong> Aim at both glowing nodes within the displayed tolerance, then press Lock target or Space.</span></li>
+        <li><span>01</span><span><strong>Beginner's Kiln.</strong> Connect the three glowing nodes in A → B → C order within the displayed tolerance, then press Lock target or Space.</span></li>
         <li><span>02</span><span><strong>Cracked Chamber.</strong> Aim at A → B, then C → D. Wait for the green ALIGNED signal before locking each node to build the viaducts.</span></li>
         <li><span>03</span><span><strong>Cobalt Crossing.</strong> Lock A → B, C → D, and E → F to span three chasms, then guide the scout to the exit before the vault collapses. Precise anchors, completed spans, and a fast escape earn up to 1,050 points.</span></li>
         <li><span>04</span><span><strong>Fire the later vessels.</strong> Match each vessel's bearing, glaze, and heat range. Use ← / → to aim, 1 / 2 / 3 for glaze, ↑ / ↓ for heat, then Space to fire.</span></li>
@@ -738,7 +740,7 @@ function updateHud() {
   scoreLabel.textContent = isThermalLevel ? (isVault ? "VAULT SCORE" : "CHAMBER SCORE") : "ACCURACY SCORE";
   scoreMax.textContent = isThermalLevel
     ? ` / ${isVault ? LEVEL_THREE_MAX_SCORE : LEVEL_TWO_MAX_SCORE}`
-    : " / 300";
+    : ` / ${isBeginnerLevel ? BEGINNER_MAX_SCORE : 300}`;
   scoreValue.textContent = String(state.score);
   document.getElementById("fire-label").textContent = isBeginnerLevel
     ? state.finished ? "Targets connected" : "Lock target"
@@ -1461,25 +1463,34 @@ function drawBeginnerFrame() {
   drawKilnFog();
   drawShelf();
 
-  const first = BEGINNER_TARGETS[0];
-  const second = BEGINNER_TARGETS[1];
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(targetX(first.angle), 308);
-  ctx.lineTo(targetX(second.angle), 308);
-  if (state.completed > 0) {
-    ctx.strokeStyle = "rgba(176, 218, 145, 0.82)";
-    ctx.shadowColor = "#a8c991";
-    ctx.shadowBlur = 13;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([]);
-  } else {
-    ctx.strokeStyle = "rgba(239, 207, 159, 0.24)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([5, 7]);
+  for (let index = 0; index < BEGINNER_TARGETS.length - 1; index += 1) {
+    const from = BEGINNER_TARGETS[index];
+    const to = BEGINNER_TARGETS[index + 1];
+    const connected = index < state.completed;
+    const active = index === state.completed - 1;
+    const pulse = 0.78 + Math.sin(state.elapsed * 5 + index) * 0.18;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(targetX(from.angle), 308);
+    ctx.lineTo(targetX(to.angle), 308);
+    if (connected) {
+      ctx.strokeStyle = `rgba(176, 218, 145, ${0.72 + pulse * 0.2})`;
+      ctx.shadowColor = "#b9f08f";
+      ctx.shadowBlur = 16 + pulse * 7;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([]);
+    } else if (active) {
+      ctx.strokeStyle = "rgba(245, 196, 123, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 6]);
+    } else {
+      ctx.strokeStyle = "rgba(239, 207, 159, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 7]);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
-  ctx.stroke();
-  ctx.restore();
 
   BEGINNER_TARGETS.forEach(drawBeginnerTarget);
   drawTheodolite(308, true);

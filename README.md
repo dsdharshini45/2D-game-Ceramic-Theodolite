@@ -37,7 +37,8 @@ within its firing tolerance.
 
 ## Level mechanics
 
-- **Level 1 — The Beginner's Kiln**: align and lock two targets within the
+- **Level 1 — The Beginner's Kiln**: align and lock three targets in A → B → C
+  order within the
   aiming tolerance to earn an accuracy score.
 - **Level 2 — Cracked Chamber**: aim at anchors A → B and C → D to construct
   two laser viaducts over thermal chasms. Follow the live alignment feedback
